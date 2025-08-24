@@ -33,3 +33,5 @@ Note: This package builds upon ideas and design patterns from odemodeling
     (BSD 3-Clause License), csmstan (BSD 3-Clause License), and csmdeveloper
     (GPL-3 License). We gratefully acknowledge their contributions to the R
     modeling ecosystem.
+URL: https://github.com/jafernandez01/odebox
+BugReports: https://github.com/jafernandez01/odebox/issues
