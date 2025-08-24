@@ -1,0 +1,347 @@
+---
+title: "Crop Growth Model with Weather Forcing"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Crop Growth Model with Weather Forcing}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5,
+  out.width = "100%",
+  dpi = 96
+)
+```
+
+# Introduction
+
+This vignette demonstrates how to specify and fit a crop growth model with time-varying environmental forcing using odebox and Stan. The workflow covers model specification, data simulation, fitting, and visualization.
+
+## Model Description
+
+The model is based on radiation use efficiency (RUE) and incorporates daily solar radiation as a forcing variable. The crop biomass dynamics are described by:
+
+$$\frac{dB}{dt} = RUE \cdot f_{int} \cdot R(t) - r \cdot B$$
+
+Where:
+
+- $B$ = above-ground biomass (g/m²)
+- $RUE$ = radiation use efficiency (g/MJ)
+- $f_{int}$ = fraction of intercepted radiation = $1 - e^{-\kappa \cdot LAI}$
+- $\kappa$ = light extinction coefficient (dimensionless)
+- $LAI$ = leaf area index = $SLA \cdot B$ (m²/m²)
+- $SLA$ = specific leaf area (m²/g)
+- $R(t)$ = daily solar radiation forcing (MJ/m²/day)
+- $r$ = respiration/senescence rate (1/day)
+
+The model represents biomass growth driven by photosynthesis (proportional to intercepted radiation) minus losses due to respiration and senescence. The light interception follows Beer's law, making the growth rate non-linear in biomass through the LAI feedback.
+
+# Load Required Packages
+
+```{r setup}
+library(ggplot2)
+library(dplyr)
+library(tibble)
+library(patchwork)
+library(cmdstanr)
+library(bayesplot)
+library(posterior)
+library(odebox)
+```
+
+# Simulate Synthetic Data
+
+```{r generate-data}
+set.seed(42)
+
+# Simulate wheat growing season (150 days)
+days_full <- 1:150
+N_full <- length(days_full)
+
+# Weekly biomass sampling
+obs_interval <- 7
+obs_days <- seq(7, 150, by = obs_interval)
+N_obs <- length(obs_days)
+
+# Generate synthetic radiation data
+generate_radiation <- function(days) {
+  seasonal_pattern <- 15 + 10 * sin(2 * pi * (days - 30) / 150) * exp(-0.005 * pmax(0, days - 120))
+  radiation <- pmax(5, seasonal_pattern + rnorm(length(days), 0, 2))
+  tibble::tibble(day = days, radiation = radiation)
+}
+
+radiation_data <- generate_radiation(days_full)
+
+# Generate synthetic biomass observations using RUE model
+simulate_wheat_growth <- function(radiation_data, obs_days) {
+  true_params <- list(RUE = 1.4, k = 0.5, SLA = 0.022, r = 0.015)
+  B_full <- numeric(N_full)
+  B_full[1] <- 50
+  dt <- 1
+  for (i in 2:N_full) {
+    R_curr <- radiation_data$radiation[i-1]
+    B_prev <- B_full[i-1]
+    LAI <- true_params$SLA * B_prev
+    f_int <- 1 - exp(-true_params$k * LAI)
+    R_int <- f_int * R_curr
+    dB_dt <- true_params$RUE * R_int - true_params$r * B_prev
+    B_full[i] <- B_prev + dt * dB_dt
+  }
+  B_true_obs <- B_full[obs_days]
+  B_obs <- B_true_obs * exp(rnorm(N_obs, 0, 0.08))
+  list(
+    full_simulation = tibble::tibble(day = days_full, biomass_true = B_full),
+    observations = tibble::tibble(day = obs_days, biomass = pmax(5, B_obs), biomass_true = B_true_obs)
+  )
+}
+
+wheat_simulation <- simulate_wheat_growth(radiation_data, obs_days)
+wheat_data <- wheat_simulation$observations
+wheat_full <- wheat_simulation$full_simulation
+
+full_data_daily <- dplyr::left_join(radiation_data, wheat_full, by = "day")
+obs_data <- dplyr::left_join(radiation_data[radiation_data$day %in% obs_days, ], wheat_data, by = "day")
+```
+
+# Visualize Data
+
+```{r plot-synthetic-data, fig.height=6, out.width="100%"}
+radiation_plot <- ggplot2::ggplot(full_data_daily, ggplot2::aes(x = day, y = radiation)) +
+  ggplot2::geom_line(color = "orange", size = 0.7) +
+  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), color = "darkorange", size = 1.5) +
+  ggplot2::labs(title = "Daily Solar Radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)") +
+  ggplot2::theme_minimal()
+
+biomass_plot <- ggplot2::ggplot() +
+  ggplot2::geom_line(data = full_data_daily, ggplot2::aes(x = day, y = biomass_true), 
+            color = "forestgreen", alpha = 0.5, linetype = "dashed") +
+  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = biomass), color = "darkgreen", size = 2) +
+  ggplot2::geom_line(data = obs_data, ggplot2::aes(x = day, y = biomass), color = "darkgreen") +
+  ggplot2::labs(title = "Wheat Biomass Accumulation", x = "Day after sowing", y = "Above-ground biomass (g/m²)") +
+  ggplot2::theme_minimal()
+
+radiation_plot / biomass_plot
+```
+
+# Model Specification
+
+## Define Forcing Variable
+
+```{r define-forcing}
+radiation_forcing <- odebox_create_forcing(
+  name = "radiation",
+  definition = "Daily solar radiation forcing", 
+  units = "MJ/m²/day"
+)
+```
+
+## Define State Variable
+
+```{r define-wheat-state}
+# Biomass state variable with radiation as forcing
+biomass_state <- odebox_create_state(
+  name = "B",
+  definition = "Above-ground wheat biomass",
+  units = "g/m²",
+  equation = ~ RUE * (1 - exp(-kappa * SLA * B)) * radiation - r * B
+)
+
+# Combine states (single state)
+wheat_states <- list(biomass_state)
+```
+
+## Specify Model Parameters
+
+```{r define-wheat-parameters}
+# Model parameters with priors and constraints
+RUE_param <- odebox_create_parameter(
+  name = "RUE",
+  definition = "Radiation use efficiency", 
+  units = "g/MJ",
+  prior = "normal(1.4, 0.3)",
+  constraints = "<lower=0.5, upper=3.0>"
+)
+
+k_param <- odebox_create_parameter(
+  name = "kappa",
+  definition = "Light extinction coefficient",
+  units = "dimensionless", 
+  prior = "normal(0.5, 0.1)",
+  constraints = "<lower=0.2, upper=1.0>"
+)
+
+SLA_param <- odebox_create_parameter(
+  name = "SLA", 
+  definition = "Specific leaf area",
+  units = "m²/g",
+  prior = "normal(0.022, 0.005)",
+  constraints = "<lower=0.01, upper=0.04>"
+)
+
+r_param <- odebox_create_parameter(
+  name = "r",
+  definition = "Respiration/senescence rate",
+  units = "1/day",
+  prior = "normal(0.015, 0.005)",
+  constraints = "<lower=0.005, upper=0.04>"
+)
+
+wheat_params <- list(RUE_param, k_param, SLA_param, r_param)
+```
+
+## Assemble Model Object with Forcing
+
+```{r create-wheat-model}
+wheat_model <- odebox_create_model(
+  name = "wheat_rue_forcing",
+  state = wheat_states,
+  parms = wheat_params,
+  forcing = list(radiation_forcing)
+)
+```
+
+## Create Solver and Specify Likelihood
+
+```{r create-solver-likelihood}
+# Create solver
+wheat_solver <- odebox_ode_euler(dt = 0.1)
+
+# Likelihood for biomass measurements
+wheat_likelihood <- odebox_create_likelihood(
+  states = list(
+    B = list(
+      distribution = "normal",
+      link = "identity", 
+      error_prior = "normal(0, 10)",
+      init_error_prior = "normal(0.1, 0.03)"
+    )
+  )
+)
+```
+
+## Generate Stan Code and Compile Model
+
+```{r render-stan-code}
+# Generate Stan code
+wheat_stan_code <- odebox_render_stan(
+  model = wheat_model,
+  solver = wheat_solver,
+  likelihood = wheat_likelihood,
+  include_predictions = "fitted"
+)
+
+# Compile model
+wheat_mod <- cmdstan_model(write_stan_file(wheat_stan_code))
+```
+
+## Prepare Data for Stan
+
+```{r prepare-data}
+# Prepare observations for Stan
+wheat_observations <- wheat_data %>%
+  dplyr::rename(time = day, B = biomass)
+
+# Prepare forcing data
+radiation_forcing_data <- radiation_data %>%
+  dplyr::rename(time = day)
+
+# Initial conditions
+wheat_initial_conditions <- c(B = wheat_data$biomass[1])
+
+# Format data for Stan
+stan_data <- odebox_prepare_data(
+  model = wheat_model,
+  observations = wheat_observations,
+  indep_col = "time",
+  initial_conditions = wheat_initial_conditions,
+  forcing_data = radiation_forcing_data,
+  include_predictions = "fitted"
+)
+```
+
+## Fit the Model
+
+```{r fit-model}
+# Fit model
+wheat_fit <- wheat_mod$sample(
+  data = stan_data,
+  chains = 4,
+  parallel_chains = 4,
+  iter_warmup = 1000,
+  iter_sampling = 1000,
+  refresh = 500,
+  adapt_delta = 0.95,
+  seed = 123,
+  show_exceptions = FALSE,
+  show_messages = TRUE
+)
+
+# Print parameter estimates
+wheat_fit$summary(c("RUE", "kappa", "SLA", "r", "sigma"))
+```
+
+## Diagnostics
+
+```{r diagnostics, out.width="100%"}
+# Convert draws for bayesplot
+draws_array <- wheat_fit$draws()
+
+# Trace plots
+mcmc_trace(draws_array, pars = c("RUE", "kappa", "SLA", "r", "sigma[1]"))
+
+# Check diagnostics
+wheat_fit$diagnostic_summary()
+```
+
+## Extract and Visualize Predictions
+
+```{r predictions}
+# Extract predictions using odebox
+predictions <- odebox_extract_predictions(
+  fit = wheat_fit,
+  stan_data = stan_data,
+  model = wheat_model,
+  credible_interval = 0.95,
+  time_col = "day"
+)
+
+# Format predictions for plotting
+predictions_plot <- predictions %>%
+  dplyr::select(day, biomass = pred_mean, biomass_lower = pred_lower, biomass_upper = pred_upper) %>%
+  dplyr::mutate(type = "predicted")
+
+# Combine observations and predictions
+wheat_combined <- dplyr::bind_rows(
+  wheat_data %>% dplyr::mutate(type = "observed"),
+  predictions_plot
+)
+```
+
+## Plot Results
+
+```{r plot-results, out.width="100%"}
+# Plot predictions vs observations
+ggplot2::ggplot(wheat_combined, ggplot2::aes(x = day, y = biomass, color = type)) +
+  ggplot2::geom_ribbon(data = predictions_plot, 
+              ggplot2::aes(ymin = biomass_lower, ymax = biomass_upper, x = day),
+              alpha = 0.2, color = NA, fill = "blue") +
+  ggplot2::geom_line() +
+  ggplot2::geom_point() +
+  ggplot2::labs(title = "Wheat RUE Model with Radiation Forcing",
+       subtitle = "Observations vs Predictions with 95% credible intervals",
+       x = "Day after sowing", y = "Above-ground biomass (g/m²)") +
+  ggplot2::scale_color_manual(values = c("observed" = "darkgreen", "predicted" = "blue")) +
+  ggplot2::theme_minimal() +
+  ggplot2::theme(legend.position = "bottom")
+```
+
+# Summary
+
+This demonstration showed how to specify, fit, and visualize a crop growth ODE model with time-varying forcing using odebox and Stan. The workflow included model definition, data simulation, fitting, diagnostics, and plotting results.

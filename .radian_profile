@@ -1,0 +1,11 @@
+options(radian.auto_match = FALSE)
+options(radian.color_scheme = "native")
+options(radian.indent_lines = FALSE)
+options(radian.auto_indentation = FALSE)
+options(radian.tab_size = 1)
+options(radian.complete_while_typing = FALSE)
+options(
+    radian.ctrl_key_map = list(
+        list(key = "right", value = " |> ")
+    )
+)

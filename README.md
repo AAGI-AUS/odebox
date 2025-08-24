@@ -1,0 +1,49 @@
+
+<!-- README.md is generated from README.Rmd. Please edit that file -->
+
+# odebox: Bayesian ODE Modeling with Stan <img src="man/figures/logo.png" align="right" height="139" alt="" />
+
+<!-- badges: start -->
+
+[![lifecycle](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://www.tidyverse.org/lifecycle/#experimental)
+[![Project Status:
+Active](https://img.shields.io/badge/project%20status-active-brightgreen.svg)](https://www.repostatus.org/#active)
+<!-- badges: end -->
+
+> **ode·box** /ˈoʊdi ˌbɑks/: A toolbox for modelling ordinary
+> differential equations (ODEs) in Bayesian using Stan.
+
+**odebox** is an R package for Bayesian ordinary differential equation
+(ODE) modeling using Stan’s native ODE solvers. It provides a
+declarative, user-friendly interface for building ODE models while
+leveraging the performance and reliability of Stan.
+
+## Key Features
+
+- Stan integration (native and custom ODE solvers)
+- Declarative syntax for states, parameters, and equations
+- Multiple solver support (rk45, bdf, adams, ckrk, euler)
+- Automatic Stan code generation
+- Flexible output for Stan and deSolve
+
+## Documentation & Examples
+
+See the `vignettes/` directory for detailed examples and usage: -
+Lotka-Volterra predator-prey model - Wheat phenology with temperature
+forcing - Crop growth with environmental forcing
+
+## License
+
+GPL (\>= 3)
+
+## Acknowledgments
+
+odebox builds upon ideas and design patterns from the following
+packages:
+
+- **odemodeling** (BSD 3-Clause License): ODE solver design patterns
+- **csmstan** (BSD 3-Clause License): Stan code generation approaches
+- **csmdeveloper** (GPL-3 License): Model specification functions
+
+We gratefully acknowledge their contributions to the R modeling
+ecosystem.
