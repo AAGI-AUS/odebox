@@ -194,7 +194,7 @@ cat("- Temperature data:", nrow(wheat_data$forcing_data), "time points\n")
 
 # Visualize Data
 
-```{r plot-synthetic-data, fig.height=6, out.width="100%"}
+```{r plot-synthetic-data, fig.height=10, out.width="100%"}
 # Temperature plot
 temp_plot <- ggplot2::ggplot(wheat_data$forcing_data, ggplot2::aes(x = dae, y = Tavg)) +
   ggplot2::geom_line(color = "red", alpha = 0.7) +
@@ -501,7 +501,7 @@ combined_data <- predictions %>%
 
 ## Plot Results
 
-```{r plot-results, fig.height=6, out.width="100%"}
+```{r plot-results, fig.height=10, out.width="100%"}
 # Create comprehensive results plot
 results_plot <- ggplot2::ggplot(combined_data, ggplot2::aes(x = dae)) +
   # Prediction intervals
