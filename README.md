@@ -24,6 +24,8 @@ leveraging the performance and reliability of Stan.
 - Declarative syntax for states, parameters, and equations
 - Multiple solver support (rk45, bdf, adams, ckrk, euler)
 - Automatic Stan code generation
+- One-call fitting with `odebox_fit()`, with `summary()`, `predict()` and `plot()` methods
+- Predictions under new forcing data (e.g. another season's weather) without refitting
 - Flexible output for Stan and deSolve
 
 ## Documentation & Examples

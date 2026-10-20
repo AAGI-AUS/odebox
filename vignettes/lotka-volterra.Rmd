@@ -49,7 +49,6 @@ library(tidyr)
 library(cmdstanr)
 library(bayesplot)
 library(posterior)
-library(reshape2)
 library(deSolve)
 library(odebox)
 ```
@@ -140,20 +139,18 @@ lv_model <- odebox_create_model(
 ## Select ODE Solver
 
 ```{r create-solver}
-# Select ode_rk45 solver with custom tolerances
-rk45_solver <- odebox_create_solver(
-  type = "ode_rk45",
-  rel_tol = 1e-6,
-  abs_tol = 1e-8,
-  max_num_steps = 1000
-)
+# Runge-Kutta 4/5 solver with explicit tolerances
+rk45_solver <- odebox_ode_rk45(rel_tol = 1e-6, abs_tol = 1e-8, max_num_steps = 1000)
 
 # Other solvers:
-# euler_solver <- odebox_create_solver(type = "ode_euler", dt = 0.1)
-# bdf_solver <- odebox_create_solver(type = "ode_bdf")
-# adams_solver <- odebox_create_solver(type = "ode_adams")
-# ckrk_solver <- odebox_create_solver(type = "ode_ckrk")
+# odebox_ode_bdf()           # stiff systems
+# odebox_ode_adams()         # smooth non-stiff systems, high accuracy
+# odebox_ode_ckrk()          # non-stiff, fast oscillations
+# odebox_ode_euler(dt = 0.1) # fixed step
 ```
+
+The tolerances are passed to Stan as data, so changing them later does not
+recompile the model.
 
 ## Specify Likelihood
 
@@ -163,7 +160,7 @@ lv_likelihood <- odebox_create_likelihood(
   states = list(
     u = list(
       distribution = "lognormal",
-      link = "log", 
+      link = "log",
       error_prior = "lognormal(-1, 1)",      # Observation error
       init_error_prior = "lognormal(log(10), 1)"  # Initial value
     ),
@@ -177,169 +174,93 @@ lv_likelihood <- odebox_create_likelihood(
 )
 ```
 
-## Generate Stan Code
+# Fit the Model
 
-```{r render-stan-code}
-# Generate Stan code for the model
-stan_code <- odebox_render_stan(
-  model = lv_model,
-  solver = rk45_solver,
-  likelihood = lv_likelihood,
-  include_predictions = "fitted"
-)
-
-# Display generated Stan code
-cat("=== odebox-Generated Stan Code ===\n")
-cat(paste(stan_code, collapse = "\n"))
-```
-
-## Compile Stan Model
-
-```{r compile}
-# Compile Stan model
-lv_mod <- cmdstan_model(write_stan_file(stan_code))
-```
-
-## Prepare Data for Stan
+The data start in 1900. We count time in years since 1900, so the 1900 pelts
+are the initial conditions (at `t0 = 0`) and the later years are the
+observations.
 
 ```{r prepare-data}
-# Prepare observations for Stan
 lv_observations <- lynx_hare_data %>%
-  dplyr::select(Year, Hare, Lynx) %>%
-  dplyr::rename(u = Hare, v = Lynx) %>%
-  dplyr::mutate(Year = Year - 1899) %>% 
-  dplyr::slice(-1)  # Remove first row to match original data prep
+  dplyr::mutate(Year = Year - 1900) %>%
+  dplyr::filter(Year > 0)
 
-# Initial conditions
 lv_initial_conditions <- c(
-  u = lynx_hare_data$Hare[1],   # Initial hare population
-  v = lynx_hare_data$Lynx[1]    # Initial lynx population
-)
-
-# Format data for Stan
-stan_data <- odebox_prepare_data(
-  model = lv_model,
-  observations = lv_observations,
-  indep_col = "Year",
-  initial_conditions = lv_initial_conditions,
-  include_predictions = "fitted"
+  u = lynx_hare_data$Hare[1],   # Hare pelts in 1900
+  v = lynx_hare_data$Lynx[1]    # Lynx pelts in 1900
 )
 ```
 
-## Fit the Model in Stan
+`odebox_fit()` generates the Stan program, prepares the data, compiles the
+program and samples from the posterior. Arguments after `t0` are passed to
+cmdstanr's `$sample()`.
 
 ```{r fit-model}
-# Fit the model (reduced iterations for demonstration)
-fit <- lv_mod$sample(
-  data = stan_data,
-  chains = 2,
-  parallel_chains = 2,
-  iter_warmup = 250,
-  iter_sampling = 250,
-  refresh = 0,
-  adapt_delta = 0.8,
+fit <- odebox_fit(
+  lv_model, lv_likelihood, rk45_solver,
+  data = lv_observations,
+  time = "Year",
+  initial_conditions = lv_initial_conditions,
+  state_mapping = c(u = "Hare", v = "Lynx"),
+  chains = 4,
+  parallel_chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
   seed = 123,
-  show_exceptions = FALSE,
-  show_messages = FALSE
+  refresh = 0,
+  show_messages = FALSE,
+  show_exceptions = FALSE
 )
 
-# Print summary
-fit$summary(c("alpha", "beta", "gamma", "delta", "sigma"))
+fit
 ```
 
-## Model Diagnostics
+The printout gives the model, solver and data, the sampler diagnostics, and a
+posterior summary of the parameters, initial states (`z_init`) and observation
+errors (`sigma`). `summary(fit)` returns the same table as a data frame.
 
-```{r cmdstan-diagnostics, out.width="100%"}
-# Convert draws for bayesplot
-draws_array <- fit$draws()
-draws_matrix <- as_draws_matrix(draws_array)
+## Diagnostics
 
-# Trace plots
-mcmc_trace(draws_array, pars = c("alpha", "beta", "gamma", "delta", "sigma[1]", "sigma[2]"))
+The draws work with the posterior and bayesplot packages.
 
-# Density plots
-mcmc_dens_overlay(draws_array, pars = c("alpha", "beta", "gamma", "delta", "sigma[1]", "sigma[2]"))
+```{r diagnostics, out.width="100%"}
+draws <- as_draws_array(fit)
+pars <- c("alpha", "beta", "gamma", "delta", "sigma[1]", "sigma[2]")
 
-# Pair plots for parameters
-mcmc_pairs(draws_array, pars = c("alpha", "beta", "gamma", "delta"),
-           off_diag_args = list(size = 0.5))
-
-# Check diagnostics
-fit$diagnostic_summary()
+mcmc_trace(draws, pars = pars)
+mcmc_dens_overlay(draws, pars = pars)
+mcmc_pairs(draws, pars = c("alpha", "beta", "gamma", "delta"), off_diag_args = list(size = 0.5))
 ```
 
-## Extract and Process Predictions
+## Predictions
 
-```{r cmdstan-predictions}
-species_names <- c("Hare", "Lynx")
+`plot()` shows the data with the posterior mean of the ODE solution, its
+credible interval and the prediction interval for new observations. By default
+it predicts on a yearly grid; `times` gives a finer one for smooth curves.
 
-# Reshape observed data for plotting
-lynx_hare_melted_df <- melt(as.matrix(lynx_hare_data[, 2:3]))
-colnames(lynx_hare_melted_df) <- c("year", "species", "pelts")
-lynx_hare_melted_df$year <- lynx_hare_melted_df$year + rep(1899, length(lynx_hare_melted_df$year))
-
-# Extract predictions
-predictions <- odebox_extract_predictions(
-  fit = fit,
-  stan_data = stan_data,
-  model = lv_model,
-  credible_interval = 0.5,
-  time_col = "year"
-)
-
-# Format predictions for plotting
-cmd_predictions <- predictions %>%
-  dplyr::mutate(
-    year = year + 1899,
-    species = dplyr::case_when(
-      state_variable == "u" ~ "Hare",
-      state_variable == "v" ~ "Lynx"
-    ),
-    pelts = pred_mean,
-    min_pelts = pred_lower,
-    max_pelts = pred_upper,
-    source = "ode prediction"
-  ) %>%
-  dplyr::select(year, species, pelts, min_pelts, max_pelts, source)
-
-# Observed data for plotting
-lynx_hare_observe_df <- lynx_hare_melted_df %>%
-  dplyr::mutate(source = "measurement")
-
-# Combine for plotting
-cmd_combined_df <- dplyr::bind_rows(
-  lynx_hare_observe_df %>% 
-    dplyr::left_join(
-      cmd_predictions %>% dplyr::select(year, species, min_pelts, max_pelts),
-      by = c("year", "species")
-    ),
-  cmd_predictions
-)
+```{r plot-fit, out.width="100%"}
+plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
+  ggplot2::labs(x = "Years since 1900", y = "Pelts (thousands)")
 ```
 
-## Plot Results
+`predict()` returns the same numbers as a data frame: at the observation times
+(`type = "fitted"`), on a yearly grid from 1900 (`type = "full"`), or at any
+`times`.
 
-```{r plot-cmdstan-results, out.width="100%"}
-# Plot observed and predicted population dynamics
-cmdstan_population_plot <-
-  ggplot2::ggplot(data = cmd_combined_df,
-         ggplot2::aes(x = year, y = pelts, color = source)) +
-  ggplot2::geom_vline(xintercept = 1900, color = "grey") +
-  ggplot2::geom_hline(yintercept = 0, color = "grey") +
-  ggplot2::facet_wrap(~ species, ncol = 1) +
-  ggplot2::geom_ribbon(ggplot2::aes(ymin = min_pelts, ymax = max_pelts),
-              colour = NA, fill = "black", alpha = 0.1) +
-  ggplot2::geom_line() +
-  ggplot2::geom_point() +
-  ggplot2::labs(title = "Lynx-Hare Population Dynamics",
-       subtitle = "With 50% credible intervals",
-       x = "Year",
-       y = "Pelts (thousands)") +
-  ggplot2::scale_color_brewer(palette = "Set1") +
-  ggplot2::theme_minimal() +
-  ggplot2::theme(legend.position = "bottom")
+```{r predictions}
+predictions <- predict(fit, type = "full", interval = 0.9)
+head(predictions)
 
-cmdstan_population_plot
+# A finer grid, e.g. for smooth curves
+fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
+```
+
+Predictions run a separate Stan program over the posterior draws, so they need
+no refit. The generated code of both programs is available with
+`odebox_stancode()`:
+
+```{r stan-code}
+odebox_stancode(fit)
 ```
 
 # Generate deSolve-Compatible Function
@@ -366,7 +287,7 @@ lv_out_df <- as.data.frame(lv_out)
 lv_out_long <- tidyr::pivot_longer(lv_out_df, cols = c("u", "v"), names_to = "species", values_to = "population")
 
 ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = species)) +
-  ggplot2::geom_line(size = 1) +
+  ggplot2::geom_line(linewidth = 1) +
   ggplot2::labs(title = "Lotka-Volterra Model (deSolve Solution)",
        x = "Time",
        y = "Population",
@@ -378,7 +299,7 @@ ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = spec
 
 # Summary
 
-This demonstration showed how to specify, fit, and visualize a Lotka-Volterra ODE model using odebox and Stan. The workflow included model definition, data preparation, fitting, diagnostics, and plotting results.
+This vignette specified a Lotka-Volterra model with odebox, fitted it with `odebox_fit()`, checked the sampler with bayesplot, and summarised the fit with `plot()` and `predict()`. The same model definition also runs in deSolve through `odebox_render_desolve()`.
 
 # References
 

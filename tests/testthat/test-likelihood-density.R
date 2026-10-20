@@ -1,0 +1,91 @@
+# Check the generated likelihood numerically: Stan's log density must match
+# the same density written out in R. Stan's `~` statements drop constants, so
+# compare differences in log density between parameter values.
+
+decay_model <- function() {
+  odebox_create_model(
+    "decay",
+    state = list(
+      odebox_create_state("a", "Pool a", "-", ~ -k * a),
+      odebox_create_state("b", "Pool b", "-", ~ k * a)
+    ),
+    parms = list(odebox_create_parameter("k", "Transfer rate", "1/day", "normal(0.5, 0.2)", "<lower=0>"))
+  )
+}
+
+# Analytic solution of the decay model
+decay_solution <- function(times, k, z0) {
+  cbind(a = z0[1] * exp(-k * times), b = z0[2] + z0[1] * (1 - exp(-k * times)))
+}
+
+# Log density written out in R
+r_log_density <- function(p, d, dens_a, dens_b) {
+  z <- decay_solution(as.numeric(d$ts), p$k, p$z_init)
+  stats::dnorm(p$k, 0.5, 0.2, log = TRUE) +
+    sum(stats::dnorm(p$sigma, 0, 1, log = TRUE)) +
+    stats::dnorm(p$z_init[1], 5, 2, log = TRUE) + stats::dnorm(p$z_init[2], 1, 1, log = TRUE) +
+    dens_a(d$y_init[1], p$z_init[1], p$sigma[1]) + dens_b(d$y_init[2], p$z_init[2], p$sigma[2]) +
+    sum(dens_a(d$y[, 1], z[, 1], p$sigma[1])) + sum(dens_b(d$y[, 2], z[, 2], p$sigma[2]))
+}
+
+check_density <- function(spec_a, spec_b, dens_a, dens_b, y) {
+  lik <- odebox_create_likelihood(list(
+    a = c(spec_a, list(error_prior = "normal(0, 1)", init_error_prior = "normal(5, 2)")),
+    b = c(spec_b, list(error_prior = "normal(0, 1)", init_error_prior = "normal(1, 1)"))
+  ))
+  solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
+  code <- odebox_render_stan(decay_model(), solver, likelihood = lik, include_predictions = "none")
+  mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE,
+                                 compile_model_methods = TRUE)
+  d <- odebox_prepare_data(decay_model(), y, initial_conditions = c(a = 4.6, b = 1.3),
+                           solver = solver, verbose = FALSE)
+
+  points <- list(
+    list(k = 0.4, z_init = c(5, 1), sigma = c(0.2, 0.3)),
+    list(k = 0.7, z_init = c(4.2, 1.5), sigma = c(0.5, 0.1)),
+    list(k = 0.3, z_init = c(6, 0.8), sigma = c(0.1, 0.6))
+  )
+  fit <- mod$sample(data = d, fixed_param = TRUE, chains = 1, iter_sampling = 1,
+                    init = list(points[[1]]), refresh = 0, show_messages = FALSE)
+  stan_lp <- vapply(points, function(p) {
+    fit$log_prob(fit$unconstrain_variables(p), jacobian = FALSE)
+  }, numeric(1))
+  r_lp <- vapply(points, r_log_density, numeric(1), d = d, dens_a = dens_a, dens_b = dens_b)
+
+  expect_equal(diff(stan_lp), diff(r_lp), tolerance = 1e-6)
+}
+
+obs <- data.frame(time = c(1, 2, 4, 7), a = c(3.1, 2.0, 0.9, 0.3), b = c(2.8, 3.9, 5.1, 5.6))
+
+test_that("normal (identity) and lognormal likelihoods match their densities", {
+  skip_on_cran()
+  skip_if_no_cmdstan()
+  check_density(
+    list(distribution = "normal", link = "identity"),
+    list(distribution = "lognormal", link = "log"),
+    function(y, z, s) stats::dnorm(y, z, s, log = TRUE),
+    function(y, z, s) stats::dlnorm(y, log(z), s, log = TRUE),
+    obs
+  )
+})
+
+test_that("gamma (mean z, CV sigma) and normal on the log scale match their densities", {
+  skip_on_cran()
+  skip_if_no_cmdstan()
+  obs_log_b <- transform(obs, b = log(b))
+  check_density(
+    list(distribution = "gamma", link = "identity"),
+    list(distribution = "normal", link = "log"),
+    function(y, z, s) stats::dgamma(y, shape = 1 / s^2, rate = 1 / (s^2 * z), log = TRUE),
+    function(y, z, s) stats::dnorm(y, log(z), s, log = TRUE),
+    obs_log_b
+  )
+})
+
+test_that("gamma with shape 1/CV^2 and rate shape/mean has the stated mean and CV", {
+  set.seed(1)
+  m <- 7; cv <- 0.3
+  x <- stats::rgamma(2e5, shape = 1 / cv^2, rate = 1 / (cv^2 * m))
+  expect_equal(mean(x), m, tolerance = 0.01)
+  expect_equal(stats::sd(x) / mean(x), cv, tolerance = 0.01)
+})

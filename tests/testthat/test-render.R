@@ -9,23 +9,30 @@ test_that("generated Stan code is stable", {
   expect_snapshot(writeLines(render(dep_model(), odebox_ode_ckrk(), dep_likelihood(), "none")))
 })
 
-test_that("adaptive solvers always pass their tolerances", {
+test_that("adaptive solvers always pass their tolerances, read from the data", {
   for (mode in c("fitted", "full")) {
-    # rk45 with the values the old code treated as defaults
-    code <- render(lv_model(), odebox_ode_rk45(1e-6, 1e-8, 1000), lv_likelihood(), mode)
-    expect_true(any(grepl("ode_rk45_tol(lv, z_init, t0, ", code, fixed = TRUE)), info = mode)
-    expect_true(any(grepl("1e-06, 1e-08, 1000, theta)", code, fixed = TRUE)), info = mode)
-
     code <- render(lv_model(), odebox_ode_adams(1e-3, 1e-4, 50), lv_likelihood(), mode)
-    expect_true(any(grepl("ode_adams_tol(lv, z_init, t0, ", code, fixed = TRUE)), info = mode)
-    expect_true(any(grepl("0.001, 1e-04, 50, theta)", code, fixed = TRUE)), info = mode)
+    expect_true(any(grepl("ode_adams_tol(lv, z_init, t0, ts", code, fixed = TRUE)), info = mode)
+    expect_true(any(grepl(", rel_tol, abs_tol, max_num_steps, theta)", code, fixed = TRUE)),
+                info = mode)
+    expect_true(any(grepl("int<lower=1> max_num_steps;", code, fixed = TRUE)), info = mode)
   }
+  code <- render(lv_model(), odebox_ode_euler(0.5), lv_likelihood())
+  expect_true(any(grepl("ode_euler(z_init, t0, ts, dt, theta)", code, fixed = TRUE)))
+  expect_true(any(grepl("real<lower=0> dt;", code, fixed = TRUE)))
 })
 
-test_that("max_num_steps is written as an integer literal", {
-  code <- render(lv_model(), odebox_ode_bdf(), lv_likelihood())
-  expect_true(any(grepl(", 100000000, theta)", code, fixed = TRUE)))
-  expect_false(any(grepl("e+", code, fixed = TRUE)))
+test_that("changing solver settings does not change the Stan code", {
+  expect_identical(render(lv_model(), odebox_ode_rk45(1e-6, 1e-8, 1000), lv_likelihood()),
+                   render(lv_model(), odebox_ode_rk45(1e-3, 1e-3, 50), lv_likelihood()))
+  expect_identical(render(rue_model(), odebox_ode_euler(1), rue_likelihood()),
+                   render(rue_model(), odebox_ode_euler(0.1), rue_likelihood()))
+})
+
+test_that("solver settings are passed as Stan data", {
+  expect_identical(odebox_ode_bdf()$standata(),
+                   list(rel_tol = 1e-10, abs_tol = 1e-10, max_num_steps = 100000000L))
+  expect_identical(odebox_ode_euler(0.5)$standata(), list(dt = 0.5))
 })
 
 test_that("solver settings are validated", {

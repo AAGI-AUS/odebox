@@ -3,10 +3,11 @@
 # Data preparation functions for odebox package
 # Simplifies the process of preparing tibbles for Stan models
 
-#' @importFrom stats quantile
-NULL
-
 #' Prepare data for odebox Stan models
+#'
+#' Builds the data list for the Stan program from [odebox_render_stan()].
+#' [odebox_fit()] calls it for you; use it directly only when running the
+#' generated Stan code yourself.
 #'
 #' @param model odebox model object (to extract state and forcing variable names)
 #' @param observations Tibble with independent variable and state variable observations
@@ -18,7 +19,9 @@ NULL
 #' @param forcing_mapping Named vector mapping model forcing names to forcing_data columns
 #'                        If NULL, assumes column names match model forcing names
 #' @param id_cols Character vector of ID columns to group by (for multi-series data)
-#' @param include_predictions Prediction mode for tracking ("none", "fitted", "full")
+#' @param solver Optional solver object; its settings (`dt`, or `rel_tol`,
+#'   `abs_tol` and `max_num_steps`) are added to the data list, as the
+#'   generated Stan code reads them from the data
 #' @param t0 Time of the initial conditions. All observation times must be
 #'   greater than `t0`.
 #' @param verbose If `TRUE`, report progress with messages
@@ -31,7 +34,7 @@ odebox_prepare_data <- function(model,
                                forcing_data = NULL,
                                forcing_mapping = NULL,
                                id_cols = NULL,
-                               include_predictions = "fitted",
+                               solver = NULL,
                                t0 = 0,
                                verbose = TRUE) {
 
@@ -48,10 +51,8 @@ odebox_prepare_data <- function(model,
     stop("Independent variable column '", indep_col, "' not found in observations")
   }
 
-  # Validate include_predictions parameter
-  valid_prediction_modes <- c("none", "fitted", "full")
-  if (!include_predictions %in% valid_prediction_modes) {
-    stop("include_predictions must be one of: ", paste(valid_prediction_modes, collapse = ", "))
+  if (!is.null(solver) && !inherits(solver, "odeboxOdeSolver")) {
+    stop("solver must be created with odebox_ode_rk45(), odebox_ode_euler(), etc.", call. = FALSE)
   }
 
   # Extract state and forcing variable names from model
@@ -80,7 +81,7 @@ odebox_prepare_data <- function(model,
     # Split data by ID combinations and recursively call function
     return(split_and_prepare_data(model, observations, indep_col, state_mapping,
                                  initial_conditions, forcing_data, forcing_mapping, id_cols,
-                                 include_predictions, t0, verbose))
+                                 solver, t0, verbose))
   }
 
   # Map state variable columns
@@ -194,25 +195,18 @@ odebox_prepare_data <- function(model,
   # Create Stan data structure
   stan_data <- create_stan_data_structure(obs_data, forcing_arrays, N_full, ts_full, verbose)
 
-  # Store metadata as attributes (not in Stan data list to avoid Stan processing issues)
-  attr(stan_data, "odebox_meta") <- list(
-    include_predictions = include_predictions,
-    has_full_series = !is.null(stan_data$N_full),
-    has_obs_series = !is.null(stan_data$N),
-    n_states = length(state_names),
-    state_names = state_names
-  )
+  if (!is.null(solver)) {
+    stan_data <- c(stan_data, solver$standata())
+  }
 
-  if (verbose) message("Prediction mode set to: ", include_predictions)
-
-  return(stan_data)
+  stan_data
 }
 
 #' Split data by ID columns and prepare each group
 #' @noRd
 split_and_prepare_data <- function(model, observations, indep_col, state_mapping,
                                   initial_conditions, forcing_data, forcing_mapping, id_cols,
-                                  include_predictions, t0 = 0, verbose = TRUE) {
+                                  solver = NULL, t0 = 0, verbose = TRUE) {
 
   # Create grouping combinations - use base R instead of dplyr
   obs_groups <- unique(observations[, id_cols, drop = FALSE])
@@ -254,7 +248,7 @@ split_and_prepare_data <- function(model, observations, indep_col, state_mapping
         forcing_data = group_forcing,
         forcing_mapping = forcing_mapping,
         id_cols = NULL,  # Remove ID columns for recursive call
-        include_predictions = include_predictions,
+        solver = solver,
         t0 = t0,
         verbose = verbose
       )
@@ -399,144 +393,4 @@ create_stan_data_structure <- function(obs_data, forcing_arrays, N_full, ts_full
   }
 
   return(stan_data)
-}
-
-#' Extract predictions from odebox Stan fit with automatic mode detection
-#'
-#' Automatically detects the prediction mode from stan_data structure and extracts
-#' the appropriate prediction variables without needing include_predictions argument.
-#' Optimized for performance with large datasets using vectorized operations and
-#' chunked processing for memory efficiency.
-#'
-#' @param fit cmdstanr fit object
-#' @param stan_data Stan data object from odebox_prepare_data
-#' @param model odebox model object (to extract state names)
-#' @param credible_interval Width of credible interval (default 0.5 for 25%-75%)
-#' @param time_col Name to use for time column in output (default "time")
-#' @param verbose If `TRUE`, report progress with messages
-#' @details
-#' Performance notes:
-#' - Uses vectorized operations for quantile calculations
-#' - Processes large datasets (>1000 variables) in chunks to manage memory
-#' - No external dependencies (uses base R only)
-#' - Efficiently handles both "fitted" and "full" prediction modes
-#' @export
-odebox_extract_predictions <- function(fit, stan_data, model,
-                                      credible_interval = 0.5,
-                                      time_col = "time",
-                                      verbose = TRUE) {
-
-  # Check inputs - using base R instead of external dependencies
-
-  # Extract state names from model
-  state_names <- vapply(model$state, function(s) s$name, character(1))
-
-  # Extract posterior draws
-  posterior_draws <- fit$draws(format = "df")
-
-  # Automatically detect prediction mode from stan_data structure
-  prediction_mode <- detect_prediction_mode(stan_data)
-
-  if (verbose) message("Auto-detected prediction mode: ", prediction_mode)
-
-  if (prediction_mode == "none") {
-    if (verbose) message("No predictions found - prediction mode set to 'none'")
-    return(NULL)
-  }
-
-  # Get appropriate prediction variables and time mapping - optimized for large datasets
-  pred_vars <- grep("^y_rep\\[", names(posterior_draws), value = TRUE)
-
-  if (length(pred_vars) == 0) {
-    if (verbose) message("No y_rep variables found in Stan output")
-    return(NULL)
-  }
-
-  # Cache time values and prediction info for efficiency
-  if (prediction_mode == "fitted") {
-    time_values <- stan_data$ts  # Observation times
-    if (verbose) message("Extracting fitted predictions at ", length(time_values), " observation times")
-  } else if (prediction_mode == "full") {
-    time_values <- stan_data$ts_full  # Full time series
-    if (verbose) message("Extracting full predictions for ", length(time_values), " time points")
-  }
-
-  # Pre-calculate quantiles for all variables at once for better performance
-  lower_prob <- (1 - credible_interval) / 2
-  upper_prob <- 1 - lower_prob
-
-  # Extract predictions for each state variable using base R approach
-  predictions_list <- list()
-
-  for (state_idx in seq_along(state_names)) {
-    # Use base R regex instead of stringr
-    state_pattern <- paste0("\\[\\d+,", state_idx, "\\]")
-    state_vars <- pred_vars[grepl(state_pattern, pred_vars)]
-
-    if (length(state_vars) > 0) {
-      # Process each prediction variable using base R
-      state_predictions <- vector("list", length(state_vars))
-
-      for (i in seq_along(state_vars)) {
-        var <- state_vars[i]
-        # Extract time index using base R regex
-        time_idx_match <- regmatches(var, regexpr("\\[(\\d+),", var))
-        time_idx <- as.numeric(gsub("[^0-9]", "", time_idx_match))
-
-        # Calculate statistics for this variable
-        var_data <- posterior_draws[[var]]
-
-        # Create output with flexible time column naming
-        state_predictions[[i]] <- data.frame(
-          time_value = time_values[time_idx],
-          state_variable = state_names[state_idx],
-          pred_mean = mean(var_data),
-          pred_lower = quantile(var_data, lower_prob),
-          pred_upper = quantile(var_data, upper_prob),
-          pred_mode = prediction_mode,
-          stringsAsFactors = FALSE
-        )
-      }
-
-      # Combine using base R
-      predictions_list[[state_idx]] <- do.call(rbind, state_predictions)
-
-      # Rename time column to user preference
-      if (!is.null(predictions_list[[state_idx]])) {
-        names(predictions_list[[state_idx]])[1] <- time_col
-      }
-    }
-  }
-
-  if (length(predictions_list) > 0) {
-    result <- do.call(rbind, predictions_list)
-    rownames(result) <- NULL
-    return(result)
-  } else {
-    if (verbose) message("No state-specific predictions found")
-    return(NULL)
-  }
-}
-
-#' Detect prediction mode from stan_data metadata
-#' @noRd
-detect_prediction_mode <- function(stan_data) {
-
-  # Check if we have explicit metadata stored as attributes (preferred method)
-  odebox_meta <- attr(stan_data, "odebox_meta")
-  if (!is.null(odebox_meta) && !is.null(odebox_meta$include_predictions)) {
-    return(odebox_meta$include_predictions)
-  }
-
-  # Fallback: try to infer from data structure
-  warning("No explicit prediction mode found in stan_data; inferring it from the data structure",
-          call. = FALSE)
-
-  if (!is.null(stan_data$N_full) && !is.null(stan_data$ts_full)) {
-    return("full")
-  } else if (!is.null(stan_data$N) && !is.null(stan_data$ts)) {
-    return("fitted")
-  } else {
-    return("none")
-  }
 }

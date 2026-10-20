@@ -12,14 +12,16 @@ License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports:
-    R6
+    posterior,
+    R6,
+    stats,
+    utils
 Suggests:
     cmdstanr,
     deSolve,
     ggplot2,
     dplyr,
     bayesplot,
-    posterior,
     reshape2,
     tidyr,
     knitr,

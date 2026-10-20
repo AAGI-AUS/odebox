@@ -66,19 +66,17 @@ Where $S_{switch}(x, \text{threshold}) = \frac{1}{1 + e^{-100 \cdot (x/\text{thr
 The model uses appropriate likelihood distributions for each state variable:
 
 - **Thermal Time**: Normal distribution (continuous accumulated temperature)
-- **Head Count**: Poisson distribution (count data with log link)
+- **Head Count**: Normal distribution (counts averaged over the sampled area)
 - **GAI**: Normal distribution (continuous area measurement)
 
 # Load Required Packages
 
 ```{r setup}
-# Load development version of odebox to ensure all functions are available
 library(ggplot2)
 library(dplyr)
 library(tidyr)
 library(tibble)
 library(patchwork)
-library(cmdstanr)
 library(bayesplot)
 library(posterior)
 library(odebox)
@@ -147,9 +145,9 @@ simulate_wheat_phenology <- function(temperature_data) {
     # Thermal time switch for reproductive phase
     tt_switch <- 1 / (1 + exp(-100 * (TT_full[i-1] / true_params$TTL - 1)))
     
-    # Head count development
-    dCount_dt <- true_params$r * dTT_dt * (Count_full[i-1] + 0.01) * 
-                 (1 - (Count_full[i-1] + 0.01) / true_params$maxcount) * tt_switch
+    # Head count development (Gompertz growth, as in the model below)
+    dCount_dt <- max(0, true_params$r * dTT_dt * Count_full[i-1] *
+                        log(true_params$maxcount / Count_full[i-1]) * tt_switch)
     Count_full[i] <- Count_full[i-1] + dt * dCount_dt
     
     # GAI development and senescence
@@ -187,9 +185,6 @@ simulate_wheat_phenology <- function(temperature_data) {
 
 wheat_data <- simulate_wheat_phenology(temperature_data)
 
-cat("Synthetic wheat phenology data generated:\n")
-cat("- Observations:", nrow(wheat_data$observations), "time points\n")
-cat("- Temperature data:", nrow(wheat_data$forcing_data), "time points\n")
 ```
 
 # Visualize Data
@@ -312,7 +307,7 @@ maxcount_param <- odebox_create_parameter(
   definition = "Carrying capacity for head count", 
   units = "heads/m²",
   prior = "uniform(20, 60)",
-  constraints = "<lower=20>"
+  constraints = "<lower=20, upper=60>"
 )
 
 # Thermal time at leaf expansion end
@@ -321,7 +316,7 @@ TTL_param <- odebox_create_parameter(
   definition = "Thermal time at end of leaf expansion",
   units = "°C·day", 
   prior = "uniform(800, 1300)",
-  constraints = "<lower=800>"
+  constraints = "<lower=800, upper=1300>"
 )
 
 # GAI growth rate
@@ -370,8 +365,11 @@ wheat_model <- odebox_create_model(
 
 ## Create Solver and Specify Likelihood
 
+We use a fixed-step Euler solver with half-day steps. The head-count equation
+changes quickly when the growth rate `r` is large, and one-day steps can then
+overshoot `maxcount` during warm-up.
+
 ```{r create-solver-likelihood}
-# Create Euler solver
 wheat_solver <- odebox_ode_euler(dt = 0.5)
 
 # Define state-specific likelihood for all three variables
@@ -379,7 +377,7 @@ wheat_likelihood <- odebox_create_likelihood(
   states = list(
     TT = list(
       distribution = "normal",
-      link = "identity", 
+      link = "identity",
       error_prior = "normal(0, 50)",
       init_error_prior = "normal(0, 10)"
     ),
@@ -392,138 +390,75 @@ wheat_likelihood <- odebox_create_likelihood(
     GAI = list(
       distribution = "normal",
       link = "identity",
-      error_prior = "normal(0, 0.5)", 
+      error_prior = "normal(0, 0.5)",
       init_error_prior = "normal(0.01, 0.01)"
     )
   )
 )
 ```
 
-## Generate Stan Code and Compile Model
+# Fit the Model
 
-```{r render-stan-code}
-# Generate Stan code automatically using odebox
-wheat_stan_code <- odebox_render_stan(
-  model = wheat_model,
-  solver = wheat_solver,
-  likelihood = wheat_likelihood,
-  include_predictions = "full"
-)
-
-# Compile model
-wheat_mod <- cmdstan_model(write_stan_file(wheat_stan_code))
-```
-
-## Prepare Data for Stan
-
-```{r prepare-data}
-# Define initial conditions for the wheat model
-wheat_initial_conditions <- c(
-  TT = 0,       # No thermal time at emergence
-  Count = 0.1,  # Small initial head count
-  GAI = 0.01    # Small initial leaf area at emergence
-)
-
-# Use odebox_prepare_data to automatically format for Stan
-stan_data <- odebox_prepare_data(
-  model = wheat_model,
-  observations = wheat_data$observations,
-  indep_col = "dae",
-  initial_conditions = wheat_initial_conditions,
-  forcing_data = wheat_data$forcing_data,
-  include_predictions = "full"
-)
-```
-
-## Fit the Model
+The simulation starts at emergence (day 1), so `t0 = 1` and the initial
+conditions are the values at emergence.
 
 ```{r fit-model}
-# Fit model
-wheat_fit <- wheat_mod$sample(
-  data = stan_data,
+wheat_fit <- odebox_fit(
+  wheat_model, wheat_likelihood, wheat_solver,
+  data = wheat_data$observations,
+  time = "dae",
+  initial_conditions = c(TT = 0, Count = 0.1, GAI = 0.01),
+  forcing = wheat_data$forcing_data,
+  t0 = 1,
   chains = 4,
   parallel_chains = 4,
   iter_warmup = 1000,
   iter_sampling = 1000,
-  refresh = 500,
   seed = 123,
-  show_exceptions = FALSE,
-  show_messages = TRUE
+  refresh = 0,
+  show_messages = FALSE,
+  show_exceptions = FALSE
 )
 
-# Print parameter estimates
-wheat_fit$summary(c("Tbase", "r", "maxcount", "TTL", "Alpha", "K", "senrate", "sigma"))
+wheat_fit
 ```
 
 ## Diagnostics
 
 ```{r diagnostics, fig.height=6, out.width="100%"}
-# Convert to format for bayesplot
-draws_array <- wheat_fit$draws()
+draws <- as_draws_array(wheat_fit)
+pars <- c("Tbase", "r", "maxcount", "TTL", "Alpha", "K", "senrate")
 
-# Trace plots for key parameters
-mcmc_trace(draws_array, pars = c("Tbase", "r", "maxcount", "TTL", "Alpha", "K", "senrate"))
-
-# Density plots
-mcmc_dens_overlay(draws_array, pars = c("Tbase", "r", "maxcount", "TTL", "Alpha", "K", "senrate"))
-
-# Check diagnostics
-wheat_fit$diagnostic_summary()
+mcmc_trace(draws, pars = pars)
+mcmc_dens_overlay(draws, pars = pars)
 ```
 
-## Extract and Visualize Predictions
+## Predictions
+
+```{r plot-results, fig.height=8, out.width="100%"}
+# plot() titles each panel "definition (name)"; label the true values the same way
+state_labels <- vapply(wheat_model$state, function(s) paste0(s$definition, " (", s$name, ")"), "")
+
+true_long <- wheat_data$full_simulation %>%
+  tidyr::pivot_longer(-dae, names_to = "state", values_to = "value") %>%
+  dplyr::mutate(state = factor(sub("_true$", "", state), levels = c("TT", "Count", "GAI"),
+                               labels = state_labels))
+
+plot(wheat_fit, interval = 0.95) +
+  ggplot2::geom_line(data = true_long, ggplot2::aes(x = dae, y = value),
+                     linetype = "dashed", colour = "grey40") +
+  ggplot2::facet_wrap(~state, scales = "free_y", ncol = 1) +
+  ggplot2::labs(x = "Days after emergence",
+                subtitle = "Dashed: true values used to simulate the data")
+```
+
+The daily predictions are available as a data frame:
 
 ```{r predictions}
-# Extract predictions automatically using odebox
-predictions <- odebox_extract_predictions(
-  fit = wheat_fit,
-  stan_data = stan_data,
-  model = wheat_model,
-  credible_interval = 0.95,
-  time_col = "dae"
-)
-
-# Create observed data
-observed_data <- wheat_data$observations %>%
-  tidyr::pivot_longer(cols = c(TT, Count, GAI), 
-                     names_to = "state_variable", 
-                     values_to = "observed_value")
-
-# Combine predictions and observations
-combined_data <- predictions %>%
-  dplyr::left_join(observed_data, by = c("dae", "state_variable")) %>%
-  dplyr::mutate(state_label = dplyr::case_when(
-    state_variable == "TT" ~ "Thermal Time (°C·day)",
-    state_variable == "Count" ~ "Head Count (heads/m²)",
-    state_variable == "GAI" ~ "Green Area Index (m²/m²)"
-  ))
-```
-
-## Plot Results
-
-```{r plot-results, fig.height=10, out.width="100%"}
-# Create comprehensive results plot
-results_plot <- ggplot2::ggplot(combined_data, ggplot2::aes(x = dae)) +
-  # Prediction intervals
-  ggplot2::geom_ribbon(ggplot2::aes(ymin = pred_lower, ymax = pred_upper), 
-              alpha = 0.3, fill = "blue") +
-  # Predicted means 
-  ggplot2::geom_line(ggplot2::aes(y = pred_mean), color = "blue", size = 1) +
-  # Observations (only where available)
-  ggplot2::geom_point(ggplot2::aes(y = observed_value), color = "red", size = 2, na.rm = TRUE) +
-  # Facet by state variable using proper labels
-  ggplot2::facet_wrap(~ state_label, scales = "free_y", ncol = 1) +
-  ggplot2::labs(
-    title = "Wheat Phenology Model",
-    subtitle = "Observations vs Predictions with 95% credible intervals",
-    x = "Days after emergence",
-    y = "Value"
-  ) +
-  ggplot2::theme_minimal()
-
-results_plot
+predictions <- predict(wheat_fit, type = "full", interval = 0.95)
+head(predictions)
 ```
 
 # Summary
 
-This demonstration showed how to specify, fit, and visualize a complex multi-state wheat phenology ODE model with temperature forcing using odebox and Stan. The workflow included model definition with custom functions, data simulation, fitting, diagnostics, and plotting results.
+This vignette fitted a three-state wheat phenology model driven by daily temperature, with a custom Stan function and rates that depend on other states' rates through `d(TT)`, using `odebox_fit()`, `plot()` and `predict()`.

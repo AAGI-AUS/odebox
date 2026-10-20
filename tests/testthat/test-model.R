@@ -63,3 +63,13 @@ test_that("d() of an unknown state is reported", {
   p <- list(odebox_create_parameter("k", "k", "-", "normal(0, 1)"))
   expect_error(odebox_render_odefun(odebox_create_model("m", states, p)), "'nope'.*does not exist")
 })
+
+test_that("uniform priors without matching bounds give a warning", {
+  expect_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=20>"),
+                 "<lower=20, upper=60>")
+  expect_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=0, upper=60>"),
+                 "uniform")
+  expect_no_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=20, upper=60>"))
+  expect_no_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=20.0,upper=60>"))
+  expect_no_warning(odebox_create_parameter("m", "m", "-", "normal(0, 1)"))
+})

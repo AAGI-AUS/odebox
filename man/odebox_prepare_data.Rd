@@ -13,7 +13,7 @@ odebox_prepare_data(
   forcing_data = NULL,
   forcing_mapping = NULL,
   id_cols = NULL,
-  include_predictions = "fitted",
+  solver = NULL,
   t0 = 0,
   verbose = TRUE
 )
@@ -37,7 +37,9 @@ If NULL, assumes column names match model forcing names}
 
 \item{id_cols}{Character vector of ID columns to group by (for multi-series data)}
 
-\item{include_predictions}{Prediction mode for tracking ("none", "fitted", "full")}
+\item{solver}{Optional solver object; its settings (\code{dt}, or \code{rel_tol},
+\code{abs_tol} and \code{max_num_steps}) are added to the data list, as the
+generated Stan code reads them from the data}
 
 \item{t0}{Time of the initial conditions. All observation times must be
 greater than \code{t0}.}
@@ -45,5 +47,7 @@ greater than \code{t0}.}
 \item{verbose}{If \code{TRUE}, report progress with messages}
 }
 \description{
-Prepare data for odebox Stan models
+Builds the data list for the Stan program from \code{\link[=odebox_render_stan]{odebox_render_stan()}}.
+\code{\link[=odebox_fit]{odebox_fit()}} calls it for you; use it directly only when running the
+generated Stan code yourself.
 }

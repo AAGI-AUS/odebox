@@ -24,7 +24,9 @@ odebox_function_reserved <- c("t", "z", "theta", "dzdt", "forcing_times", "forci
 odebox_program_reserved <- c(
   "N", "ts", "t0", "y", "y_init", "N_full", "ts_full", "obs_idx", "N_forcing",
   "N_forcing_vars", "forcing_times", "forcing_data", "z_init", "sigma", "theta",
-  "sol", "z", "y_rep", "y_init_rep", "i_time", "i_state"
+  "sol", "z", "y_rep", "y_init_rep", "i_time", "i_state",
+  "rel_tol", "abs_tol", "max_num_steps", "dt",
+  "N_pred", "ts_pred", "z_pred", "y_pred", "y0_pred"
 )
 
 #' Check that a name is a valid, non-clashing Stan identifier
@@ -75,6 +77,7 @@ odebox_create_state <- function(name, definition, units, equation) {
 odebox_create_parameter <- function(name, definition, units, prior, constraints = "") {
   odebox_check_name(name, "Parameter",
                     reserved = union(odebox_function_reserved, odebox_program_reserved))
+  odebox_check_uniform_bounds(name, prior, constraints)
   structure(list(
     name = name,
     definition = definition,
@@ -82,6 +85,29 @@ odebox_create_parameter <- function(name, definition, units, prior, constraints 
     prior = prior,
     constraints = constraints
   ), class = "odebox_parameter")
+}
+
+# A uniform(a, b) prior needs matching <lower=a, upper=b> constraints: without
+# them the sampler proposes values with zero prior density, which are rejected
+odebox_check_uniform_bounds <- function(name, prior, constraints) {
+  m <- regmatches(prior, regexec("^\\s*uniform\\(\\s*([^,]+?)\\s*,\\s*([^)]+?)\\s*\\)\\s*$", prior))[[1]]
+  if (length(m) == 0) {
+    return(invisible())
+  }
+  bound <- function(which) {
+    b <- regmatches(constraints, regexec(paste0(which, "\\s*=\\s*([^,>]+)"), constraints))[[1]]
+    if (length(b) == 0) NA_character_ else trimws(b[2])
+  }
+  as_num <- function(x) suppressWarnings(as.numeric(x))
+  lower <- bound("lower")
+  upper <- bound("upper")
+  if (is.na(lower) || is.na(upper) || !isTRUE(as_num(lower) == as_num(m[2])) ||
+      !isTRUE(as_num(upper) == as_num(m[3]))) {
+    warning("Parameter '", name, "' has prior ", prior, " but constraints '", constraints,
+            "'. Use constraints = \"<lower=", m[2], ", upper=", m[3], ">\" so the sampler ",
+            "stays where the prior density is positive.", call. = FALSE)
+  }
+  invisible()
 }
 
 #' Create an odebox custom function for Stan functions block
@@ -284,7 +310,7 @@ odebox_topological_sort <- function(dependencies) {
 #' Render Stan ODE function block for the model (modern syntax)
 #'
 #' @param model Model object from odebox_create_model
-#' @export
+#' @noRd
 odebox_render_odefun <- function(model) {
   state <- model$state
   parms <- model$parms
@@ -354,8 +380,10 @@ odebox_has_forcing <- function(model) {
 #' @param n_obs Number of observations per time point
 #' @param model Model object (to check for forcing variables)
 #' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
-#' @export
-odebox_data_block <- function(n_state, n_obs = NULL, model = NULL, include_predictions = "fitted") {
+#' @param solver Solver object; its settings are declared as data
+#' @noRd
+odebox_data_block <- function(n_state, n_obs = NULL, model = NULL, include_predictions = "fitted",
+                              solver = NULL) {
   if (is.null(n_obs)) n_obs <- n_state
 
   obs_data <- c(
@@ -385,39 +413,44 @@ odebox_data_block <- function(n_state, n_obs = NULL, model = NULL, include_predi
     )
   }
 
-  if (!is.null(model) && odebox_has_forcing(model)) {
-    n_forcing_vars <- length(model$forcing)
-    base_data <- c(
-      base_data,
-      "  // Forcing variables data",
-      "  int<lower=1> N_forcing; // number of forcing time points",
-      paste0("  int<lower=1> N_forcing_vars; // number of forcing variables (", n_forcing_vars, ")"),
-      "  array[N_forcing] real forcing_times; // forcing time points",
-      "  array[N_forcing, N_forcing_vars] real forcing_data; // forcing data values [time, variable]"
-    )
-  }
-
-  c(base_data, "}")
+  c(base_data, odebox_solver_data_decl(solver), odebox_forcing_data_decl(model), "}")
 }
 
-#' Generate Stan transformed data block
-#'
-#' No transformed data are needed: in full prediction mode the position of each
-#' observation in `ts_full` is passed as data (`obs_idx`) by
-#' [odebox_prepare_data()]. Kept for backward compatibility; returns an empty
-#' character vector.
-#'
-#' @param include_predictions Character string specifying prediction type
-#' @export
-odebox_transformed_data_block <- function(include_predictions = "fitted") {
-  character(0)
+# Data declarations for the solver settings
+odebox_solver_data_decl <- function(solver) {
+  if (is.null(solver)) {
+    return(character(0))
+  }
+  if (solver$type == "ode_euler") {
+    return(c("  // Solver settings", "  real<lower=0> dt; // Euler step size"))
+  }
+  c(
+    "  // Solver settings",
+    "  real<lower=0> rel_tol; // relative tolerance",
+    "  real<lower=0> abs_tol; // absolute tolerance",
+    "  int<lower=1> max_num_steps; // maximum number of solver steps"
+  )
+}
+
+# Data declarations for forcing variables
+odebox_forcing_data_decl <- function(model) {
+  if (is.null(model) || !odebox_has_forcing(model)) {
+    return(character(0))
+  }
+  c(
+    "  // Forcing variables data",
+    "  int<lower=1> N_forcing; // number of forcing time points",
+    paste0("  int<lower=1> N_forcing_vars; // number of forcing variables (", length(model$forcing), ")"),
+    "  array[N_forcing] real forcing_times; // forcing time points",
+    "  array[N_forcing, N_forcing_vars] real forcing_data; // forcing data values [time, variable]"
+  )
 }
 
 #' Generate Stan parameters block for ODE models (modern syntax)
 #'
 #' @param parms List of parameters
 #' @param n_state Number of states
-#' @export
+#' @noRd
 odebox_parameters_block <- function(parms, n_state) {
   param_declarations <- vapply(parms, function(p) {
     paste0("  real", p$constraints, " ", p$name, ";")
@@ -439,7 +472,7 @@ odebox_parameters_block <- function(parms, n_state) {
 #' @param likelihood Optional odebox_likelihood object
 #' @param model Model object (needed for state names)
 #' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
-#' @export
+#' @noRd
 odebox_model_block <- function(parms, n_state, likelihood = NULL, model = NULL, include_predictions = "fitted") {
   prior_lines <- vapply(parms, function(p) {
     paste0("  ", p$name, " ~ ", p$prior, ";")

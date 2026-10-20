@@ -28,6 +28,10 @@
         real t0; // time of the initial conditions
         array[2] real y_init; // initial observations
         array[N, 2] real y; // observed data
+        // Solver settings
+        real<lower=0> rel_tol; // relative tolerance
+        real<lower=0> abs_tol; // absolute tolerance
+        int<lower=1> max_num_steps; // maximum number of solver steps
       }
       
       parameters {
@@ -41,7 +45,7 @@
       
       transformed parameters {
         array[4] real theta = {alpha, beta, gamma, delta};
-        array[N] vector[2] sol = ode_rk45_tol(lv, z_init, t0, ts, 1e-06, 1e-08, 1000, theta);
+        array[N] vector[2] sol = ode_rk45_tol(lv, z_init, t0, ts, rel_tol, abs_tol, max_num_steps, theta);
         array[N, 2] real z;
         for (i_time in 1:N) {
           for (i_state in 1:2) {
@@ -124,6 +128,10 @@
         real t0; // time of the initial conditions
         array[2] real y_init; // initial observations
         array[N, 2] real y; // observed data
+        // Solver settings
+        real<lower=0> rel_tol; // relative tolerance
+        real<lower=0> abs_tol; // absolute tolerance
+        int<lower=1> max_num_steps; // maximum number of solver steps
       }
       
       parameters {
@@ -139,7 +147,7 @@
         array[4] real theta = {alpha, beta, gamma, delta};
       
         // Solve ODE for FULL period
-        array[N_full] vector[2] sol = ode_bdf_tol(lv, z_init, t0, ts_full, 1e-10, 1e-10, 100000000, theta);
+        array[N_full] vector[2] sol = ode_bdf_tol(lv, z_init, t0, ts_full, rel_tol, abs_tol, max_num_steps, theta);
       
         // Extract solutions at observation times
         array[N, 2] real z;
@@ -268,6 +276,8 @@
         real t0; // time of the initial conditions
         array[1] real y_init; // initial observations
         array[N, 1] real y; // observed data
+        // Solver settings
+        real<lower=0> dt; // Euler step size
         // Forcing variables data
         int<lower=1> N_forcing; // number of forcing time points
         int<lower=1> N_forcing_vars; // number of forcing variables (1)
@@ -285,7 +295,7 @@
       
       transformed parameters {
         array[3] real theta = {RUE, kappa, r};
-        array[N] vector[1] sol = ode_euler(z_init, t0, ts, 0.5, theta, forcing_times, forcing_data);
+        array[N] vector[1] sol = ode_euler(z_init, t0, ts, dt, theta, forcing_times, forcing_data);
         array[N, 1] real z;
         for (i_time in 1:N) {
           for (i_state in 1:1) {
@@ -375,6 +385,10 @@
         real t0; // time of the initial conditions
         array[3] real y_init; // initial observations
         array[N, 3] real y; // observed data
+        // Solver settings
+        real<lower=0> rel_tol; // relative tolerance
+        real<lower=0> abs_tol; // absolute tolerance
+        int<lower=1> max_num_steps; // maximum number of solver steps
         // Forcing variables data
         int<lower=1> N_forcing; // number of forcing time points
         int<lower=1> N_forcing_vars; // number of forcing variables (1)
@@ -392,7 +406,7 @@
       
       transformed parameters {
         array[3] real theta = {a, s, Tb};
-        array[N] vector[3] sol = ode_ckrk_tol(dep, z_init, t0, ts, 1e-06, 1e-08, 1000, theta, forcing_times, forcing_data);
+        array[N] vector[3] sol = ode_ckrk_tol(dep, z_init, t0, ts, rel_tol, abs_tol, max_num_steps, theta, forcing_times, forcing_data);
         array[N, 3] real z;
         for (i_time in 1:N) {
           for (i_state in 1:3) {

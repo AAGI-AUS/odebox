@@ -27,6 +27,14 @@ test_that("mapping order does not matter", {
   expect_equal(as.numeric(d$y_init), c(18, 3.5))
 })
 
+test_that("solver settings are added to the data", {
+  d <- prep(solver = odebox_ode_rk45(1e-5, 1e-7, 500))
+  expect_equal(d$rel_tol, 1e-5)
+  expect_identical(d$max_num_steps, 500L)
+  expect_equal(prep(solver = odebox_ode_euler(0.25))$dt, 0.25)
+  expect_error(prep(solver = "rk45"), "solver must be created")
+})
+
 test_that("observation times must be after t0", {
   expect_error(prep(t0 = 1), "greater than t0")
   expect_equal(prep(t0 = -1)$t0, -1)

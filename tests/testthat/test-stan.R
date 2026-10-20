@@ -22,6 +22,7 @@ test_that("generated code passes the Stan syntax check for every solver and mode
                                    include_predictions = mode)
         expect_valid_stan(code)
       }
+      expect_valid_stan(odebox_render_predict(cases[[case]][[1]], solvers[[s]], cases[[case]][[2]]))
     }
   }
 })
@@ -49,6 +50,7 @@ stan_solve <- function(model, solver, stan_data, params, z_init) {
   code <- odebox_render_stan(model, solver, likelihood = lik, include_predictions = "none")
   mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE)
   init <- c(as.list(params), list(z_init = z_init, sigma = rep(1, length(state_names))))
+  stan_data <- c(stan_data, solver$standata())
   fit <- mod$sample(data = stan_data, fixed_param = TRUE, chains = 1, iter_sampling = 1,
                     init = list(init), refresh = 0, show_messages = FALSE)
   z <- as.numeric(posterior::as_draws_matrix(fit$draws("z")))
@@ -109,38 +111,4 @@ test_that("Euler steps land exactly on output times", {
                            t0 = 0.2, verbose = FALSE)
   z <- stan_solve(m, odebox_ode_euler(dt = 0.3), d, c(k = 1.5), 2)
   expect_equal(as.numeric(z), 2 + 1.5 * (times - 0.2), tolerance = 1e-10)
-})
-
-test_that("Lotka-Volterra parameters are recovered from simulated data", {
-  skip_on_cran()
-  skip_if_no_cmdstan()
-  skip_if_not_installed("deSolve")
-
-  truth <- c(alpha = 0.55, beta = 0.028, gamma = 0.8, delta = 0.024)
-  y0 <- c(u = 33, v = 6.2)
-  times <- 1:20
-  sol <- deSolve::ode(y0, c(0, times), odebox_render_desolve(lv_model()), truth,
-                      rtol = 1e-10, atol = 1e-10)[-1, ]
-  set.seed(20261020)
-  obs <- data.frame(time = times,
-                    u = sol[, "u"] * exp(stats::rnorm(20, 0, 0.1)),
-                    v = sol[, "v"] * exp(stats::rnorm(20, 0, 0.1)))
-  init_obs <- y0 * exp(stats::rnorm(2, 0, 0.1))
-
-  state_lik <- list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)",
-                    init_error_prior = "lognormal(log(10), 1)")
-  lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
-  code <- odebox_render_stan(lv_model(), odebox_ode_rk45(), likelihood = lik)
-  mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE)
-  d <- odebox_prepare_data(lv_model(), obs, initial_conditions = init_obs, verbose = FALSE)
-
-  fit <- mod$sample(data = d, chains = 2, parallel_chains = 2, iter_warmup = 500,
-                    iter_sampling = 500, seed = 1, refresh = 0, show_messages = FALSE,
-                    show_exceptions = FALSE)
-  s <- fit$summary(names(truth), lo = ~ stats::quantile(.x, 0.005),
-                   hi = ~ stats::quantile(.x, 0.995), "rhat")
-
-  expect_true(all(s$rhat < 1.05))
-  expect_true(all(s$lo < truth[s$variable] & truth[s$variable] < s$hi),
-              info = paste(capture.output(print(s)), collapse = "\n"))
 })

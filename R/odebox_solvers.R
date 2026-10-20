@@ -89,8 +89,9 @@ odeboxStanSolver <- R6::R6Class("odeboxStanSolver",
     },
     #' @description Returns data list for Stan model
     standata = function() {
-      # Stan solvers don't need additional data, tolerances are passed directly to solver call
-      list()
+      # Tolerances are Stan data, so changing them does not need recompilation
+      list(rel_tol = self$rel_tol, abs_tol = self$abs_tol,
+           max_num_steps = as.integer(self$max_num_steps))
     },
     #' @description Returns string representation of the solver
     to_string = function() {
@@ -126,8 +127,8 @@ odeboxSimpleDtSolver <- R6::R6Class("odeboxSimpleDtSolver",
     },
     #' @description Returns data list for Stan model
     standata = function() {
-      # Simple dt solvers only need dt
-      list()
+      # The step size is Stan data, so changing it does not need recompilation
+      list(dt = self$dt)
     },
     #' @description Returns string representation of the solver
     to_string = function() {
@@ -185,28 +186,4 @@ odebox_ode_ckrk <- function(rel_tol = 1e-6, abs_tol = 1e-8, max_num_steps = 1000
 #' @export
 odebox_ode_euler <- function(dt = 0.1) {
   odeboxSimpleDtSolver$new("ode_euler", dt)
-}
-
-# Legacy constructor for backward compatibility
-#' Create an ODE solver (legacy function)
-#' 
-#' Legacy constructor function for creating ODE solvers. Use specific constructors like 
-#' \code{odebox_ode_rk45()}, \code{odebox_ode_bdf()}, etc. instead.
-#' 
-#' @param type Character. Solver type: "ode_rk45", "ode_bdf", "ode_adams", "ode_ckrk", or "ode_euler"
-#' @param rel_tol Numeric. Relative tolerance (default: 1e-6)
-#' @param abs_tol Numeric. Absolute tolerance (default: 1e-8)
-#' @param max_num_steps Numeric. Maximum number of steps (default: 1000)
-#' @param dt Numeric. Time step for ode_euler solver (default: 0.1)
-#' @return An ODEBox solver object
-#' @export
-odebox_create_solver <- function(type, rel_tol = 1e-6, abs_tol = 1e-8, max_num_steps = 1000, dt = 0.1) {
-  switch(type,
-    "ode_rk45" = odebox_ode_rk45(rel_tol, abs_tol, max_num_steps),
-    "ode_bdf" = odebox_ode_bdf(rel_tol, abs_tol, max_num_steps),
-    "ode_adams" = odebox_ode_adams(rel_tol, abs_tol, max_num_steps),
-    "ode_ckrk" = odebox_ode_ckrk(rel_tol, abs_tol, max_num_steps),
-    "ode_euler" = odebox_ode_euler(dt),
-    stop("Unknown solver type: ", type, ". Supported: ode_rk45, ode_bdf, ode_adams, ode_ckrk, ode_euler")
-  )
 }

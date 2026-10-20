@@ -24,5 +24,7 @@ odebox_render_stan(
 \item{include_predictions}{Character string specifying prediction type: "none", "fitted", or "full"}
 }
 \description{
-Render complete Stan model using odebox framework
+Generates the Stan program that \code{\link[=odebox_fit]{odebox_fit()}} compiles and samples. Use it
+to inspect or hand-edit the code; the matching data list comes from
+\code{\link[=odebox_prepare_data]{odebox_prepare_data()}} with the same \code{solver}.
 }

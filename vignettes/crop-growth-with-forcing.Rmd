@@ -50,7 +50,6 @@ library(ggplot2)
 library(dplyr)
 library(tibble)
 library(patchwork)
-library(cmdstanr)
 library(bayesplot)
 library(posterior)
 library(odebox)
@@ -114,7 +113,7 @@ obs_data <- dplyr::left_join(radiation_data[radiation_data$day %in% obs_days, ],
 
 ```{r plot-synthetic-data, fig.height=6, out.width="100%"}
 radiation_plot <- ggplot2::ggplot(full_data_daily, ggplot2::aes(x = day, y = radiation)) +
-  ggplot2::geom_line(color = "orange", size = 0.7) +
+  ggplot2::geom_line(color = "orange", linewidth = 0.7) +
   ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), color = "darkorange", size = 1.5) +
   ggplot2::labs(title = "Daily Solar Radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)") +
   ggplot2::theme_minimal()
@@ -209,139 +208,100 @@ wheat_model <- odebox_create_model(
 
 ## Create Solver and Specify Likelihood
 
+The data were simulated with daily steps, so we fit with a fixed-step Euler
+solver and a one-day step. The step size is passed to Stan as data, so trying a
+smaller `dt` does not recompile the model.
+
 ```{r create-solver-likelihood}
-# Create solver
-wheat_solver <- odebox_ode_euler(dt = 0.1)
+wheat_solver <- odebox_ode_euler(dt = 1)
 
 # Likelihood for biomass measurements
 wheat_likelihood <- odebox_create_likelihood(
   states = list(
     B = list(
       distribution = "normal",
-      link = "identity", 
+      link = "identity",
       error_prior = "normal(0, 10)",
-      init_error_prior = "normal(0.1, 0.03)"
+      init_error_prior = "normal(50, 20)"  # biomass at emergence (day 1)
     )
   )
 )
 ```
 
-## Generate Stan Code and Compile Model
+# Fit the Model
 
-```{r render-stan-code}
-# Generate Stan code
-wheat_stan_code <- odebox_render_stan(
-  model = wheat_model,
-  solver = wheat_solver,
-  likelihood = wheat_likelihood,
-  include_predictions = "fitted"
-)
-
-# Compile model
-wheat_mod <- cmdstan_model(write_stan_file(wheat_stan_code))
-```
-
-## Prepare Data for Stan
-
-```{r prepare-data}
-# Prepare observations for Stan
-wheat_observations <- wheat_data %>%
-  dplyr::rename(time = day, B = biomass)
-
-# Prepare forcing data
-radiation_forcing_data <- radiation_data %>%
-  dplyr::rename(time = day)
-
-# Initial conditions
-wheat_initial_conditions <- c(B = wheat_data$biomass[1])
-
-# Format data for Stan
-stan_data <- odebox_prepare_data(
-  model = wheat_model,
-  observations = wheat_observations,
-  indep_col = "time",
-  initial_conditions = wheat_initial_conditions,
-  forcing_data = radiation_forcing_data,
-  include_predictions = "fitted"
-)
-```
-
-## Fit the Model
+Biomass at emergence (day 1, the start of the simulation) is the initial
+condition, so `t0 = 1` and the weekly measurements from day 7 are the
+observations. The radiation data provide the forcing.
 
 ```{r fit-model}
-# Fit model
-wheat_fit <- wheat_mod$sample(
-  data = stan_data,
+wheat_fit <- odebox_fit(
+  wheat_model, wheat_likelihood, wheat_solver,
+  data = wheat_data,
+  time = "day",
+  initial_conditions = c(B = 50),
+  state_mapping = c(B = "biomass"),
+  forcing = radiation_data,
+  t0 = 1,
   chains = 4,
   parallel_chains = 4,
   iter_warmup = 1000,
   iter_sampling = 1000,
-  refresh = 500,
   adapt_delta = 0.95,
   seed = 123,
-  show_exceptions = FALSE,
-  show_messages = TRUE
+  refresh = 0,
+  show_messages = FALSE,
+  show_exceptions = FALSE
 )
 
-# Print parameter estimates
-wheat_fit$summary(c("RUE", "kappa", "SLA", "r", "sigma"))
+wheat_fit
 ```
 
 ## Diagnostics
 
 ```{r diagnostics, out.width="100%"}
-# Convert draws for bayesplot
-draws_array <- wheat_fit$draws()
-
-# Trace plots
-mcmc_trace(draws_array, pars = c("RUE", "kappa", "SLA", "r", "sigma[1]"))
-
-# Check diagnostics
-wheat_fit$diagnostic_summary()
+mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "SLA", "r", "sigma[1]"))
 ```
 
-## Extract and Visualize Predictions
+## Predictions
 
-```{r predictions}
-# Extract predictions using odebox
-predictions <- odebox_extract_predictions(
-  fit = wheat_fit,
-  stan_data = stan_data,
-  model = wheat_model,
-  credible_interval = 0.95,
-  time_col = "day"
-)
-
-# Format predictions for plotting
-predictions_plot <- predictions %>%
-  dplyr::select(day, biomass = pred_mean, biomass_lower = pred_lower, biomass_upper = pred_upper) %>%
-  dplyr::mutate(type = "predicted")
-
-# Combine observations and predictions
-wheat_combined <- dplyr::bind_rows(
-  wheat_data %>% dplyr::mutate(type = "observed"),
-  predictions_plot
-)
-```
-
-## Plot Results
+`plot()` shows the measured biomass with the fitted daily curve, its credible
+interval and the prediction interval for new measurements.
 
 ```{r plot-results, out.width="100%"}
-# Plot predictions vs observations
-ggplot2::ggplot(wheat_combined, ggplot2::aes(x = day, y = biomass, color = type)) +
-  ggplot2::geom_ribbon(data = predictions_plot, 
-              ggplot2::aes(ymin = biomass_lower, ymax = biomass_upper, x = day),
-              alpha = 0.2, color = NA, fill = "blue") +
+plot(wheat_fit, interval = 0.95) +
+  ggplot2::geom_line(data = wheat_full, ggplot2::aes(x = day, y = biomass_true),
+                     linetype = "dashed", colour = "grey40") +
+  ggplot2::labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)",
+                subtitle = "Dashed: true biomass used to simulate the data")
+```
+
+## Predicting with New Weather
+
+Because the forcing is data, the fitted model can predict biomass under other
+weather without refitting. Here, a season with 30% less radiation:
+
+```{r new-weather, out.width="100%"}
+dull_season <- radiation_data %>%
+  dplyr::mutate(radiation = 0.7 * radiation)
+
+scenarios <- dplyr::bind_rows(
+  predict(wheat_fit, type = "full") %>% dplyr::mutate(season = "Observed weather"),
+  predict(wheat_fit, type = "full", newforcing = dull_season) %>%
+    dplyr::mutate(season = "30% less radiation")
+) %>%
+  dplyr::mutate(season = factor(season, levels = c("Observed weather", "30% less radiation")))
+
+ggplot2::ggplot(scenarios, ggplot2::aes(day, mean, colour = season, fill = season)) +
+  ggplot2::geom_ribbon(ggplot2::aes(ymin = lower, ymax = upper), alpha = 0.2, colour = NA) +
   ggplot2::geom_line() +
-  ggplot2::geom_point() +
-  ggplot2::labs(title = "Wheat RUE Model with Radiation Forcing",
-       subtitle = "Observations vs Predictions with 95% credible intervals",
-       x = "Day after sowing", y = "Above-ground biomass (g/m²)") +
-  ggplot2::scale_color_manual(values = c("observed" = "darkgreen", "predicted" = "blue")) +
+  ggplot2::scale_colour_manual(values = c("#2a78d6", "#eb6834"), aesthetics = c("colour", "fill")) +
+  ggplot2::labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)", colour = NULL,
+                fill = NULL) +
   ggplot2::theme_minimal() +
-  ggplot2::theme(legend.position = "bottom")
+  ggplot2::theme(legend.position = "top")
 ```
 
 # Summary
 
-This demonstration showed how to specify, fit, and visualize a crop growth ODE model with time-varying forcing using odebox and Stan. The workflow included model definition, data simulation, fitting, diagnostics, and plotting results.
+This vignette fitted a radiation-use-efficiency crop model driven by daily radiation with `odebox_fit()`, and used `predict()` with `newforcing` to compare the fitted season with a duller one without refitting.

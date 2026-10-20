@@ -16,6 +16,10 @@
 
 #' Render complete Stan model using odebox framework
 #'
+#' Generates the Stan program that [odebox_fit()] compiles and samples. Use it
+#' to inspect or hand-edit the code; the matching data list comes from
+#' [odebox_prepare_data()] with the same `solver`.
+#'
 #' @param model Model object created with odebox_create_model
 #' @param solver Solver object created with odebox_ode_rk45(), odebox_ode_bdf(), etc.
 #' @param data_block Optional custom data block (uses default if NULL)
@@ -45,21 +49,13 @@ odebox_render_stan <- function(model, solver = NULL, data_block = NULL,
 
   n_state <- length(model$state)
 
-  functions_block <- c(
-    "functions {",
-    odebox_render_custom_functions(model),
-    if (odebox_has_forcing(model)) odebox_interpolation_function(),
-    odebox_render_odefun(model),
-    if (solver$type == "ode_euler") c("", odebox_render_euler(model)),
-    "}"
-  )
-
   if (is.null(data_block)) {
-    data_block <- odebox_data_block(n_state, model = model, include_predictions = include_predictions)
+    data_block <- odebox_data_block(n_state, model = model, include_predictions = include_predictions,
+                                    solver = solver)
   }
 
   stan_blocks <- c(
-    functions_block,
+    odebox_functions_block(model, solver),
     "",
     data_block,
     "",
@@ -73,6 +69,18 @@ odebox_render_stan <- function(model, solver = NULL, data_block = NULL,
   )
 
   stan_blocks
+}
+
+# Stan functions block: user functions, forcing interpolation, ODE function, Euler solver
+odebox_functions_block <- function(model, solver) {
+  c(
+    "functions {",
+    odebox_render_custom_functions(model),
+    if (odebox_has_forcing(model)) odebox_interpolation_function(),
+    odebox_render_odefun(model),
+    if (solver$type == "ode_euler") c("", odebox_render_euler(model)),
+    "}"
+  )
 }
 
 # User-defined Stan helper functions
@@ -143,28 +151,26 @@ odebox_render_euler <- function(model) {
   c("  // Fixed-step Euler solver", ifelse(lines == "", "", paste0("  ", lines)))
 }
 
-# Numbers as Stan literals: integers without exponent, reals in R's shortest form
-odebox_stan_int <- function(x) sprintf("%d", as.integer(x))
-odebox_stan_real <- function(x) format(x, digits = 15)
-
 #' Stan call that solves the model's ODE at the given output times
+#'
+#' Solver settings are data (`dt`, or `rel_tol`, `abs_tol`, `max_num_steps`),
+#' so changing them does not need recompilation.
+#'
 #' @param times Name of the Stan array of output times
 #' @noRd
 odebox_solver_call <- function(model, solver, times) {
   forcing_args <- if (odebox_has_forcing(model)) ", forcing_times, forcing_data" else ""
 
   if (solver$type == "ode_euler") {
-    return(paste0("ode_euler(z_init, t0, ", times, ", ", odebox_stan_real(solver$dt),
-                  ", theta", forcing_args, ")"))
+    return(paste0("ode_euler(z_init, t0, ", times, ", dt, theta", forcing_args, ")"))
   }
   if (!solver$type %in% c("ode_rk45", "ode_bdf", "ode_adams", "ode_ckrk")) {
     stop("Unknown solver type: ", solver$type, call. = FALSE)
   }
 
   # Always pass tolerances explicitly: Stan's defaults differ between solvers
-  paste0(solver$type, "_tol(", model$name, ", z_init, t0, ", times, ", ",
-         odebox_stan_real(solver$rel_tol), ", ", odebox_stan_real(solver$abs_tol), ", ",
-         odebox_stan_int(solver$max_num_steps), ", theta", forcing_args, ")")
+  paste0(solver$type, "_tol(", model$name, ", z_init, t0, ", times,
+         ", rel_tol, abs_tol, max_num_steps, theta", forcing_args, ")")
 }
 
 #' Render transformed parameters block with modern solver
@@ -172,7 +178,7 @@ odebox_solver_call <- function(model, solver, times) {
 #' @param model Model object
 #' @param solver Solver object
 #' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
-#' @export
+#' @noRd
 odebox_render_transformed_parameters <- function(model, solver, include_predictions = "fitted") {
   n_state <- length(model$state)
   n_parms <- length(model$parms)
@@ -223,7 +229,7 @@ odebox_render_transformed_parameters <- function(model, solver, include_predicti
 #' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
 #' @param state_names Model state names, in model order. Predictions for state
 #'   `i` use the likelihood specified for `state_names[i]`.
-#' @export
+#' @noRd
 odebox_render_generated_quantities <- function(n_state, likelihood = NULL,
                                                include_predictions = "fitted",
                                                state_names = names(likelihood$states)) {
@@ -279,6 +285,68 @@ odebox_render_generated_quantities <- function(n_state, likelihood = NULL,
   }
 
   c(gq_lines, "}")
+}
+
+#' Render the Stan prediction program
+#'
+#' A program with the same parameters as the fitted model, run with
+#' `$generate_quantities()` over the posterior draws. It solves the ODE at
+#' `ts_pred` (with the forcing passed as data) and draws new observations.
+#'
+#' @noRd
+odebox_render_predict <- function(model, solver, likelihood) {
+  state_names <- vapply(model$state, function(s) s$name, character(1))
+  odebox_check_likelihood_states(likelihood, state_names)
+  n_state <- length(state_names)
+  parm_names <- vapply(model$parms, function(p) p$name, character(1))
+
+  gq <- c(
+    "generated quantities {",
+    paste0("  array[N_pred, ", n_state, "] real z_pred; // ODE solution"),
+    paste0("  array[N_pred, ", n_state, "] real y_pred; // new observations"),
+    paste0("  array[", n_state, "] real y0_pred; // new observations at t0"),
+    "  {",
+    paste0("    array[", length(parm_names), "] real theta = {", paste(parm_names, collapse = ", "), "};"),
+    paste0("    array[N_pred] vector[", n_state, "] sol = ", odebox_solver_call(model, solver, "ts_pred"), ";"),
+    "    for (i_time in 1:N_pred) {",
+    paste0("      for (i_state in 1:", n_state, ") {"),
+    "        z_pred[i_time, i_state] = sol[i_time][i_state];",
+    "      }",
+    "    }",
+    "  }"
+  )
+  for (k in seq_len(n_state)) {
+    spec <- likelihood$states[[state_names[k]]]
+    sigma <- paste0("sigma[", k, "]")
+    gq <- c(
+      gq,
+      "",
+      paste0("  // ", state_names[k]),
+      paste0("  y0_pred[", k, "] = ", odebox_rng_call(paste0("z_init[", k, "]"), spec$init_distribution,
+                                                       spec$init_link, sigma), ";"),
+      "  for (i_time in 1:N_pred) {",
+      paste0("    y_pred[i_time, ", k, "] = ", odebox_rng_call(paste0("z_pred[i_time, ", k, "]"),
+                                                              spec$distribution, spec$link, sigma), ";"),
+      "  }"
+    )
+  }
+
+  c(
+    odebox_functions_block(model, solver),
+    "",
+    "data {",
+    "  int<lower=1> N_pred; // number of prediction times",
+    "  array[N_pred] real ts_pred; // prediction times",
+    "  real t0; // time of the initial conditions",
+    odebox_solver_data_decl(solver),
+    odebox_forcing_data_decl(model),
+    "}",
+    "",
+    odebox_parameters_block(model$parms, n_state),
+    "",
+    gq,
+    "}"
+  )
 }
 
 # Helper function for null coalescing

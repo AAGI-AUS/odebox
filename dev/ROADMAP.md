@@ -53,20 +53,42 @@ CRAN housekeeping:
 
 Done: `R CMD check --as-cran` gives 0 errors, 0 warnings, 0 notes with all tests run.
 
-## Phase 2: Fit, predict and summary workflow
+## Phase 2: Fit, predict and summary workflow [x]
 
-- [ ] `odebox_fit(model, likelihood, solver, data, forcing, initial_conditions, ...)`
-      returns S3 `odebox_fit` (cmdstanr fit, model, likelihood, solver, prepared data)
-- [ ] Methods: `print`, `summary` (R-hat, ESS via posterior), `predict(type = "fitted" |
-      "full", newforcing =)`, `plot`, `stancode`, `as_draws`
-- [ ] Solver tolerances passed as Stan data (`*_tol` solvers always), so changing them
-      does not recompile; `t0` taken from data
-- [ ] Prediction mode moves from rendering to `predict()`
-- [ ] Euler steps land exactly on output times
-- [ ] Stable compile directory so cmdstanr's cache avoids recompiling
-- [ ] Unexport block-level renderers (`odebox_data_block()` etc.); remove
-      `odebox_create_solver()` (use `odebox_ode_rk45()` etc.)
-- [ ] Rewrite the three vignettes with `odebox_fit()`
+- [x] `odebox_fit(model, likelihood, solver, data, time, initial_conditions, forcing,
+      state_mapping, forcing_mapping, t0, ...)` returns S3 `odebox_fit`; `...` goes to
+      cmdstanr's `$sample()`
+- [x] Methods: `print`, `summary` (posterior summaries with R-hat and ESS), `predict`
+      (`type = "fitted" | "full"`, `times`, `newforcing`, `interval`, `ndraws`), `plot`
+      (ggplot2), `odebox_stancode()` (named to avoid masking `brms::stancode`), and
+      posterior's `as_draws()`, `as_draws_array()`, `as_draws_df()`
+- [x] Predictions run a separate Stan program over the posterior draws with
+      `$generate_quantities()`, so new times and new forcing need no refit; the fit
+      program has no generated quantities
+- [x] Solver settings passed as Stan data (`dt`, or `rel_tol`, `abs_tol`,
+      `max_num_steps`), so changing them does not recompile
+- [x] Compiled programs cached in `getOption("odebox.stan_dir")` (session temp dir by default)
+- [x] Unexported block-level renderers; removed `odebox_create_solver()`,
+      `odebox_extract_predictions()` and `odebox_transformed_data_block()`;
+      `odebox_prepare_data()` gains `solver =` and loses `include_predictions`
+- [x] posterior moved to Imports (cmdstanr stays in Suggests, not on CRAN)
+- [x] Likelihood checked numerically: Stan's log density matches the densities written
+      in R (normal, lognormal, gamma with mean/CV, normal on log scale)
+- [x] Warning when a `uniform(a, b)` prior lacks matching `<lower=a, upper=b>`
+- [x] Vignettes rewritten with `odebox_fit()`; fixed along the way: Lotka-Volterra
+      observations were one year late relative to the initial conditions; crop vignette
+      initial-state prior was normal(0.1, 0.03) for a 50 g/m2 start and initial
+      conditions came from day 7; wheat uniform priors lacked upper bounds (vignette
+      time 548 s to 311 s); wheat intro claimed a Poisson likelihood; wheat
+      simulation used a logistic head-count equation but the model fits a Gompertz one
+      (simulation now Gompertz)
+
+Open points noted for Phase 3:
+
+- `initial_conditions` are treated as observations at `t0` with the same `sigma` as later
+  observations, and `init_error_prior` is really the prior on the initial state
+  `z_init`; rename it and add fixed / estimated / shared initial conditions
+- `z_init` is declared `<lower=0>`; states that can be negative need another option
 
 ## Phase 3: Group-level parameters
 
