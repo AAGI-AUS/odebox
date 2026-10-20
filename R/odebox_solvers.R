@@ -67,16 +67,25 @@ odeboxStanSolver <- R6::R6Class("odeboxStanSolver",
     #' @param abs_tol Numeric. Absolute tolerance
     #' @param max_num_steps Numeric. Maximum number of steps
     initialize = function(type, rel_tol, abs_tol, max_num_steps) {
+      # Validate solver type
+      if (!type %in% c("ode_rk45", "ode_bdf", "ode_adams", "ode_ckrk")) {
+        stop("Unknown Stan solver type: ", type, ". Supported: ode_rk45, ode_bdf, ode_adams, ode_ckrk")
+      }
+      odebox_check_positive(rel_tol, "rel_tol")
+      odebox_check_positive(abs_tol, "abs_tol")
+      # Stan stores max_num_steps as a 32-bit integer
+      if (!is.numeric(max_num_steps) || length(max_num_steps) != 1 || is.na(max_num_steps) ||
+          max_num_steps < 1 || max_num_steps > .Machine$integer.max ||
+          max_num_steps != round(max_num_steps)) {
+        stop("max_num_steps must be a whole number between 1 and ", .Machine$integer.max,
+             call. = FALSE)
+      }
+
       self$type <- type
       self$name <- type  # name and type coincide for built-in Stan solvers
       self$rel_tol <- rel_tol
       self$abs_tol <- abs_tol
       self$max_num_steps <- max_num_steps
-      
-      # Validate solver type
-      if (!type %in% c("ode_rk45", "ode_bdf", "ode_adams", "ode_ckrk")) {
-        stop("Unknown Stan solver type: ", type, ". Supported: ode_rk45, ode_bdf, ode_adams, ode_ckrk")
-      }
     },
     #' @description Returns data list for Stan model
     standata = function() {
@@ -105,14 +114,15 @@ odeboxSimpleDtSolver <- R6::R6Class("odeboxSimpleDtSolver",
     #' @param type Character. Solver type (ode_euler)
     #' @param dt Numeric. Fixed time step
     initialize = function(type, dt) {
-      self$type <- type
-      self$name <- type
-      self$dt <- dt
-      
       # Validate solver type
       if (!type %in% c("ode_euler")) {
         stop("Unknown simple dt solver type: ", type, ". Supported: ode_euler")
       }
+      odebox_check_positive(dt, "dt")
+
+      self$type <- type
+      self$name <- type
+      self$dt <- dt
     },
     #' @description Returns data list for Stan model
     standata = function() {
@@ -125,6 +135,12 @@ odeboxSimpleDtSolver <- R6::R6Class("odeboxSimpleDtSolver",
     }
   )
 )
+
+odebox_check_positive <- function(x, name) {
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x <= 0) {
+    stop(name, " must be a single positive number", call. = FALSE)
+  }
+}
 
 # Solver constructors for built-in Stan solvers
 

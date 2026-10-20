@@ -7,7 +7,8 @@
 odebox_render_generated_quantities(
   n_state,
   likelihood = NULL,
-  include_predictions = "fitted"
+  include_predictions = "fitted",
+  state_names = names(likelihood$states)
 )
 }
 \arguments{
@@ -16,6 +17,9 @@ odebox_render_generated_quantities(
 \item{likelihood}{Likelihood object specifying distributions for each state}
 
 \item{include_predictions}{Character string specifying prediction type: "none", "fitted", or "full"}
+
+\item{state_names}{Model state names, in model order. Predictions for state
+\code{i} use the likelihood specified for \code{state_names[i]}.}
 }
 \description{
 Render generated quantities block

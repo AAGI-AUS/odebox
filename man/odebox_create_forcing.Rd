@@ -7,7 +7,7 @@
 odebox_create_forcing(name, definition = NULL, units = NULL)
 }
 \arguments{
-\item{name}{Name of the forcing variable (will be used in Stan code)}
+\item{name}{Name of the forcing variable (a valid Stan identifier, used in the Stan code)}
 
 \item{definition}{Description of the forcing variable}
 

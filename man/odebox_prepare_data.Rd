@@ -13,7 +13,9 @@ odebox_prepare_data(
   forcing_data = NULL,
   forcing_mapping = NULL,
   id_cols = NULL,
-  include_predictions = "fitted"
+  include_predictions = "fitted",
+  t0 = 0,
+  verbose = TRUE
 )
 }
 \arguments{
@@ -36,6 +38,11 @@ If NULL, assumes column names match model forcing names}
 \item{id_cols}{Character vector of ID columns to group by (for multi-series data)}
 
 \item{include_predictions}{Prediction mode for tracking ("none", "fitted", "full")}
+
+\item{t0}{Time of the initial conditions. All observation times must be
+greater than \code{t0}.}
+
+\item{verbose}{If \code{TRUE}, report progress with messages}
 }
 \description{
 Prepare data for odebox Stan models

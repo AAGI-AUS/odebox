@@ -2,7 +2,7 @@
 % Please edit documentation in R/odebox_model.R
 \name{odebox_transformed_data_block}
 \alias{odebox_transformed_data_block}
-\title{Generate Stan transformed data block for full prediction mode}
+\title{Generate Stan transformed data block}
 \usage{
 odebox_transformed_data_block(include_predictions = "fitted")
 }
@@ -10,5 +10,8 @@ odebox_transformed_data_block(include_predictions = "fitted")
 \item{include_predictions}{Character string specifying prediction type}
 }
 \description{
-Generate Stan transformed data block for full prediction mode
+No transformed data are needed: in full prediction mode the position of each
+observation in \code{ts_full} is passed as data (\code{obs_idx}) by
+\code{\link[=odebox_prepare_data]{odebox_prepare_data()}}. Kept for backward compatibility; returns an empty
+character vector.
 }

@@ -7,13 +7,14 @@
 odebox_create_state(name, definition, units, equation)
 }
 \arguments{
-\item{name}{Name of the state variable}
+\item{name}{Name of the state variable (a valid Stan identifier)}
 
 \item{definition}{Description of the state variable}
 
 \item{units}{Units of the state variable}
 
-\item{equation}{Formula for the rate of change (as an R formula)}
+\item{equation}{One-sided formula for the rate of change, e.g. \code{~ r * x}.
+Use \code{d(other_state)} to refer to the rate of change of another state.}
 }
 \description{
 Create an odebox ODE state variable

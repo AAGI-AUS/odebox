@@ -9,7 +9,8 @@ odebox_extract_predictions(
   stan_data,
   model,
   credible_interval = 0.5,
-  time_col = "time"
+  time_col = "time",
+  verbose = TRUE
 )
 }
 \arguments{
@@ -22,6 +23,8 @@ odebox_extract_predictions(
 \item{credible_interval}{Width of credible interval (default 0.5 for 25\%-75\%)}
 
 \item{time_col}{Name to use for time column in output (default "time")}
+
+\item{verbose}{If \code{TRUE}, report progress with messages}
 }
 \description{
 Automatically detects the prediction mode from stan_data structure and extracts

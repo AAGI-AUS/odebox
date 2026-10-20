@@ -7,7 +7,7 @@
 odebox_create_parameter(name, definition, units, prior, constraints = "")
 }
 \arguments{
-\item{name}{Name of the parameter}
+\item{name}{Name of the parameter (a valid Stan identifier)}
 
 \item{definition}{Description of the parameter}
 

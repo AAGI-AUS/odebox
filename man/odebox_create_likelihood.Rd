@@ -15,19 +15,32 @@ Optionally: init_distribution, init_link, init_error_prior}
 A likelihood object for use with odebox_render_stan()
 }
 \description{
-Create likelihood specification for ODE model states
+Each state's observations follow one of these observation models, where \code{z}
+is the ODE solution for the state and \code{sigma} its error parameter:
+}
+\details{
+\tabular{lll}{
+   distribution \tab links \tab model \cr
+   \code{"normal"} \tab \code{"identity"}, \code{"log"}, \code{"logit"}, \code{"probit"} \tab \code{y ~ normal(link(z), sigma)} \cr
+   \code{"lognormal"} \tab \code{"log"} \tab \code{y ~ lognormal(log(z), sigma)}; \code{z} is the median \cr
+   \code{"gamma"} \tab \code{"identity"} \tab gamma with mean \code{z} and coefficient of variation \code{sigma} \cr
+}
+
+
+With \code{"log"}, \code{"logit"} or \code{"probit"} links on a normal distribution, the
+observations must be on the transformed scale.
 }
 \examples{
 likelihood <- odebox_create_likelihood(
   states = list(
     u = list(
-      distribution = "lognormal", 
-      link = "log", 
+      distribution = "lognormal",
+      link = "log",
       error_prior = "lognormal(-1, 1)"
     ),
     v = list(
-      distribution = "lognormal", 
-      link = "log", 
+      distribution = "lognormal",
+      link = "log",
       error_prior = "lognormal(-1, 1)"
     )
   )

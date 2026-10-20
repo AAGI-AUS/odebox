@@ -11,7 +11,6 @@ Description: A package for Bayesian ordinary differential equation (ODE) modelin
 License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
 Imports:
     R6
 Suggests:
@@ -25,9 +24,9 @@ Suggests:
     tidyr,
     knitr,
     rmarkdown,
-    tidyverse,
-    here
+    testthat (>= 3.0.0)
 VignetteBuilder: knitr
+Additional_repositories: https://stan-dev.r-universe.dev
 SystemRequirements: CmdStan (https://mc-stan.org/cmdstanr/articles/cmdstanr.html)
 Depends: R (>= 4.0.0)
 Note: This package adapts code from odemodeling (BSD 3-Clause License;
@@ -35,3 +34,5 @@ Note: This package adapts code from odemodeling (BSD 3-Clause License;
     3-Clause License) and csmbuilder, formerly csmdeveloper (GPL-3 License).
 URL: https://github.com/jafernandez01/odebox, https://jafernandez01.github.io/odebox/
 BugReports: https://github.com/jafernandez01/odebox/issues
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1

@@ -4,13 +4,31 @@
 \alias{odebox_render_desolve}
 \title{Render deSolve-compatible function from ODEBox model}
 \usage{
-odebox_render_desolve(model, name = NULL)
+odebox_render_desolve(
+  model,
+  name = NULL,
+  forcing_data = NULL,
+  indep_col = "time",
+  functions = list()
+)
 }
 \arguments{
 \item{model}{Model object from odebox_create_model}
 
 \item{name}{Function name (if NULL, uses model name with _dydt suffix)}
+
+\item{forcing_data}{Data frame with the independent variable and one column
+per forcing variable; required when the model has forcing variables.
+Values are interpolated linearly and held constant outside the data range,
+as in the Stan code.}
+
+\item{indep_col}{Name of the independent variable column in \code{forcing_data}}
+
+\item{functions}{Named list of R functions that replace the model's custom
+Stan functions (from \code{\link[=odebox_create_function]{odebox_create_function()}})}
 }
 \description{
-Render deSolve-compatible function from ODEBox model
+Returns a function \code{f(t, y, parms)} for \code{\link[deSolve:ode]{deSolve::ode()}}. Rate equations
+may use \code{d(state)} references and common Stan functions (\code{fmax}, \code{fmin},
+\code{square}, \code{inv_logit}, \code{step}, ...), which are mapped to R equivalents.
 }

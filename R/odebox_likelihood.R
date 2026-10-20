@@ -1,54 +1,72 @@
 # odebox Likelihood Functions
 # Simple state-specific likelihood specification
 
+# Links each distribution accepts. The link transforms the ODE state into the
+# distribution's location parameter:
+#   normal:    y ~ normal(link(z), sigma)
+#   lognormal: y ~ lognormal(log(z), sigma), so z is the median
+#   gamma:     mean z and coefficient of variation sigma
+odebox_supported_links <- list(
+  normal = c("identity", "log", "logit", "probit"),
+  lognormal = "log",
+  gamma = "identity"
+)
+
 #' Create likelihood specification for ODE model states
+#'
+#' Each state's observations follow one of these observation models, where `z`
+#' is the ODE solution for the state and `sigma` its error parameter:
+#'
+#' | distribution | links | model |
+#' |---|---|---|
+#' | `"normal"` | `"identity"`, `"log"`, `"logit"`, `"probit"` | `y ~ normal(link(z), sigma)` |
+#' | `"lognormal"` | `"log"` | `y ~ lognormal(log(z), sigma)`; `z` is the median |
+#' | `"gamma"` | `"identity"` | gamma with mean `z` and coefficient of variation `sigma` |
+#'
+#' With `"log"`, `"logit"` or `"probit"` links on a normal distribution, the
+#' observations must be on the transformed scale.
 #'
 #' @param states Named list where each element specifies likelihood for a state variable.
 #'               Each state should have: distribution, link, error_prior
 #'               Optionally: init_distribution, init_link, init_error_prior
-#' 
+#'
 #' @return A likelihood object for use with odebox_render_stan()
 #' @export
-#' 
+#'
 #' @examples
 #' likelihood <- odebox_create_likelihood(
 #'   states = list(
 #'     u = list(
-#'       distribution = "lognormal", 
-#'       link = "log", 
+#'       distribution = "lognormal",
+#'       link = "log",
 #'       error_prior = "lognormal(-1, 1)"
 #'     ),
 #'     v = list(
-#'       distribution = "lognormal", 
-#'       link = "log", 
+#'       distribution = "lognormal",
+#'       link = "log",
 #'       error_prior = "lognormal(-1, 1)"
 #'     )
 #'   )
 #' )
 #'
 odebox_create_likelihood <- function(states) {
-  
-  # Validate that states is provided and is a list
-  if (missing(states) || is.null(states) || !is.list(states)) {
-    stop("states must be a named list specifying likelihood for each state variable")
+
+  if (missing(states) || is.null(states) || !is.list(states) ||
+      is.null(names(states)) || any(names(states) == "")) {
+    stop("states must be a named list specifying likelihood for each state variable",
+         call. = FALSE)
   }
-  
-  # Validate each state specification
+
   for (state_name in names(states)) {
     state_spec <- states[[state_name]]
-    
-    # Check required fields
-    if (is.null(state_spec$distribution)) {
-      stop(paste("State", state_name, "must specify 'distribution'"))
+
+    for (field in c("distribution", "link", "error_prior")) {
+      if (is.null(state_spec[[field]])) {
+        stop("State ", state_name, " must specify '", field, "'", call. = FALSE)
+      }
     }
-    if (is.null(state_spec$link)) {
-      stop(paste("State", state_name, "must specify 'link'"))
-    }
-    if (is.null(state_spec$error_prior)) {
-      stop(paste("State", state_name, "must specify 'error_prior'"))
-    }
-    
-    # Set defaults for initial values (use same as state if not specified)
+
+    # Initial values use the state's settings unless given
     if (is.null(state_spec$init_distribution)) {
       states[[state_name]]$init_distribution <- state_spec$distribution
     }
@@ -58,14 +76,84 @@ odebox_create_likelihood <- function(states) {
     if (is.null(state_spec$init_error_prior)) {
       states[[state_name]]$init_error_prior <- state_spec$error_prior
     }
+
+    odebox_check_observation_model(state_spec$distribution, state_spec$link, state_name)
+    odebox_check_observation_model(states[[state_name]]$init_distribution,
+                                   states[[state_name]]$init_link, state_name, "initial ")
   }
-  
-  # Create and return likelihood object
+
   likelihood <- list(
     type = "state_specific",
     states = states
   )
   class(likelihood) <- "odebox_likelihood"
-  
-  return(likelihood)
+
+  likelihood
+}
+
+odebox_check_observation_model <- function(distribution, link, state_name, what = "") {
+  if (!distribution %in% names(odebox_supported_links)) {
+    stop("State '", state_name, "': ", what, "distribution '", distribution,
+         "' is not supported. Supported distributions: ",
+         paste(names(odebox_supported_links), collapse = ", "), call. = FALSE)
+  }
+  links <- odebox_supported_links[[distribution]]
+  if (!link %in% links) {
+    stop("State '", state_name, "': ", what, "distribution '", distribution,
+         "' does not support link '", link, "'. Supported links: ",
+         paste(links, collapse = ", "), call. = FALSE)
+  }
+}
+
+# Check that a likelihood covers exactly the model's states
+odebox_check_likelihood_states <- function(likelihood, state_names) {
+  missing_states <- setdiff(state_names, names(likelihood$states))
+  if (length(missing_states) > 0) {
+    stop("Likelihood is missing states: ", paste(missing_states, collapse = ", "),
+         ". Every model state needs a likelihood.", call. = FALSE)
+  }
+  unknown_states <- setdiff(names(likelihood$states), state_names)
+  if (length(unknown_states) > 0) {
+    stop("Likelihood has unknown states: ", paste(unknown_states, collapse = ", "),
+         ". Model states: ", paste(state_names, collapse = ", "), call. = FALSE)
+  }
+}
+
+odebox_link_expression <- function(x, link) {
+  switch(link,
+    identity = x,
+    log = paste0("log(", x, ")"),
+    logit = paste0("logit(", x, ")"),
+    probit = paste0("inv_Phi(", x, ")")
+  )
+}
+
+#' Stan sampling statement for one state's observations
+#'
+#' @param obs Observation expression, e.g. `"y[:, 1]"` or `"y_init[1]"`
+#' @param state ODE solution expression, e.g. `"z[:, 1]"` or `"z_init[1]"`
+#' @param distribution,link Observation model (see [odebox_create_likelihood()])
+#' @param sigma Error parameter expression, e.g. `"sigma[1]"`
+#' @noRd
+odebox_lik_statement <- function(obs, state, distribution, link, sigma) {
+  rhs <- switch(distribution,
+    normal = paste0("normal(", odebox_link_expression(state, link), ", ", sigma, ")"),
+    lognormal = paste0("lognormal(log(", state, "), ", sigma, ")"),
+    gamma = if (grepl("[:", state, fixed = TRUE)) {
+      paste0("gamma(inv_square(", sigma, "), inv_square(", sigma, ") ./ to_vector(", state, "))")
+    } else {
+      paste0("gamma(inv_square(", sigma, "), inv_square(", sigma, ") / ", state, ")")
+    }
+  )
+  paste0(obs, " ~ ", rhs, ";")
+}
+
+#' Stan random-number call matching odebox_lik_statement()
+#' @noRd
+odebox_rng_call <- function(state, distribution, link, sigma) {
+  switch(distribution,
+    normal = paste0("normal_rng(", odebox_link_expression(state, link), ", ", sigma, ")"),
+    lognormal = paste0("lognormal_rng(log(", state, "), ", sigma, ")"),
+    gamma = paste0("gamma_rng(inv_square(", sigma, "), inv_square(", sigma, ") / ", state, ")")
+  )
 }

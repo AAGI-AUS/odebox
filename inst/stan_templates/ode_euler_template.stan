@@ -6,70 +6,35 @@
 // (inst/template_functions.stan), https://github.com/jtimonen/odemodeling,
 // Copyright (c) 2021, Juho Timonen, BSD 3-Clause License (see inst/COPYRIGHTS).
 // Modified to step with a fixed dt rather than a fixed number of steps.
+//
+// Placeholders filled by odebox_render_stan():
+//   __ODE_FUNCTION_NAME__  name of the model's ODE function
+//   __ODEFUN_SIGN__        extra arguments in the signature (forcing data)
+//   __ODEFUN_ARGS__        extra arguments passed to the ODE function
 
 array[] vector ode_euler(vector y0, data real t0,
     data array[] real t, data real dt,
-    array[] real theta) {
+    array[] real theta__ODEFUN_SIGN__) {
   int N = size(t);
   int D = num_elements(y0);
   array[N] vector[D] y_sol;
-  vector[D] state;
-  vector[D] dV_dt;
-  real current_time;
-  
-  // Initialize state
-  state = y0;
-  current_time = t0;
-  
-  // For each observation time point
-  for(n in 1:N){
-    // Integrate from current_time to t[n] using fixed dt steps
-    while(current_time < t[n]){
-      dV_dt = __ODE_FUNCTION_NAME__(current_time, state, theta);
-      for(v in 1:D){
-        state[v] += dV_dt[v] * dt;
-      }
-      current_time += dt;
-    }
-    
-    // Store result at observation time
-    y_sol[n] = state;
-  }
-  
-  return y_sol;
-}
+  vector[D] state = y0;
+  real current_time = t0;
+  real h;
 
-// Euler solver with forcing variables
-array[] vector ode_euler(vector y0, data real t0,
-    data array[] real t, data real dt,
-    array[] real theta,
-    data array[] real forcing_times,
-    data array[,] real forcing_data) {
-  int N = size(t);
-  int D = num_elements(y0);
-  array[N] vector[D] y_sol;
-  vector[D] state;
-  vector[D] dV_dt;
-  real current_time;
-  
-  // Initialize state
-  state = y0;
-  current_time = t0;
-  
-  // For each observation time point
-  for(n in 1:N){
-    // Integrate from current_time to t[n] using fixed dt steps
-    while(current_time < t[n]){
-      dV_dt = __ODE_FUNCTION_NAME__(current_time, state, theta, forcing_times, forcing_data);
-      for(v in 1:D){
-        state[v] += dV_dt[v] * dt;
-      }
-      current_time += dt;
+  // For each output time point
+  for (n in 1:N) {
+    // Step with dt, shortening the last step so that it lands exactly on t[n]
+    while (t[n] - current_time > 1e-9 * dt) {
+      h = fmin(dt, t[n] - current_time);
+      state += h * __ODE_FUNCTION_NAME__(current_time, state, theta__ODEFUN_ARGS__);
+      current_time += h;
     }
-    
-    // Store result at observation time
+    current_time = t[n];
+
+    // Store result at output time
     y_sol[n] = state;
   }
-  
+
   return y_sol;
 }
