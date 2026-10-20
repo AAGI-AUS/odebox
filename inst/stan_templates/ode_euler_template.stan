@@ -1,6 +1,11 @@
 // ode_euler_template.stan
 // Simple Euler solver with fixed time step dt for ODEBox
 // Supports both forcing and non-forcing models
+//
+// Adapted from ode_euler_fixed_num_steps() in odemodeling
+// (inst/template_functions.stan), https://github.com/jtimonen/odemodeling,
+// Copyright (c) 2021, Juho Timonen, BSD 3-Clause License (see inst/COPYRIGHTS).
+// Modified to step with a fixed dt rather than a fixed number of steps.
 
 array[] vector ode_euler(vector y0, data real t0,
     data array[] real t, data real dt,

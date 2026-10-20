@@ -1,4 +1,4 @@
-^sprout\.Rproj$
+^.*\.Rproj$
 ^\.Rproj\.user$
 ^\.radian_profile$
 ^\.vscode$
@@ -8,3 +8,4 @@
 ^docs$
 ^pkgdown$
 ^\.github$
+^\.quarto$

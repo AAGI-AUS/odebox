@@ -41,14 +41,20 @@ See the `vignettes/` directory for detailed examples and usage:
 
 ## License
 
-This package is licensed under the [GNU General Public License (GPL)](LICENSE.md) (>= 3).
+This package is licensed under the [GNU General Public License (GPL)](LICENSE.md) (>= 3). It includes code adapted from
+odemodeling under the BSD 3-Clause License; see `inst/COPYRIGHTS`.
 
 ## Acknowledgments
 
-odebox builds upon ideas and design patterns from the following packages:
+odebox adapts code from, and builds on design patterns of, the following packages:
 
-- **odemodeling** (BSD 3-Clause License): ODE solver design patterns
-- **csmstan** (BSD 3-Clause License): Stan code generation approaches
-- **csmdeveloper** (GPL-3 License): Model specification functions
+- [**odemodeling**](https://github.com/jtimonen/odemodeling) by Juho Timonen
+  (BSD 3-Clause License): the ODE solver classes and the Euler solver Stan
+  template are adapted from this package (see `inst/COPYRIGHTS`)
+- [**csmstan**](https://github.com/palderman/csmstan) by Phillip D. Alderman
+  (BSD 3-Clause License): Stan code generation approaches
+- [**csmbuilder**](https://github.com/palderman/csmbuilder) (formerly
+  csmdeveloper) by Phillip D. Alderman and Pratishtha Poudel (GPL-3 License):
+  model specification functions
 
 We gratefully acknowledge their contributions to the R modeling ecosystem.

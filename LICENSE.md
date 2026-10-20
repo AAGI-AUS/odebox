@@ -1,6 +1,5 @@
 odebox - Bayesian ODE Modeling with Stan
-Copyright (C) 2025 Analytics for the Australian Grains Industry (AAGI) strategic
-partners: Curtin University, The University of Queensland, and University of Adelaide.
+Copyright (C) 2025 Javier A. Fernandez and The University of Queensland
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by

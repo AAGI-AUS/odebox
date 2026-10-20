@@ -2,8 +2,20 @@
 # 
 # Model building functions for odebox package
 # Uses modern Stan ODE syntax with ode_rk45, ode_bdf, etc.
-# 
-# Based on sprout package philosophy but adapted for modern Stan
+#
+# Attribution:
+#   The declarative model specification (odebox_create_state(),
+#   odebox_create_parameter() and odebox_create_model(), each taking a name,
+#   definition, units and, for states, a one-sided formula for the rate of
+#   change) follows the design of csm_create_state(), csm_create_parameter()
+#   and csm_create_model() in csmbuilder (formerly csmdeveloper),
+#   https://github.com/palderman/csmbuilder, by Phillip D. Alderman and
+#   Pratishtha Poudel, GPL-3.
+#   The layout of the generated Stan ODE function (one `real <state> = z[i];`
+#   declaration per state, annotated with its definition, followed by one rate
+#   equation per state) follows csm_create_stan_dydt() in csmstan,
+#   https://github.com/palderman/csmstan, by Phillip D. Alderman, BSD 3-Clause.
+#   No code is copied from either package; the implementation is independent.
 
 #' Create an odebox ODE state variable
 #'

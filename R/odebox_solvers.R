@@ -1,7 +1,15 @@
 # odebox_solvers.R
 # 
 # Solver classes and constructors for odebox package
-# Following design patterns from sprout package
+#
+# Attribution:
+#   The R6 classes odeboxOdeSolver, odeboxStanSolver and odeboxSimpleDtSolver are
+#   adapted from the OdeSolver, AdaptiveOdeSolver and FixedNumStepsOdeSolver
+#   classes in odemodeling (R/classes-solver.R), and the default tolerances of
+#   odebox_ode_bdf() and odebox_ode_adams() follow odemodeling's bdf() and adams().
+#   odemodeling: https://github.com/jtimonen/odemodeling
+#   Copyright (c) 2021, Juho Timonen. BSD 3-Clause License; the full licence
+#   text is reproduced in inst/COPYRIGHTS.
 
 #' @importFrom R6 R6Class
 NULL
@@ -60,7 +68,7 @@ odeboxStanSolver <- R6::R6Class("odeboxStanSolver",
     #' @param max_num_steps Numeric. Maximum number of steps
     initialize = function(type, rel_tol, abs_tol, max_num_steps) {
       self$type <- type
-      self$name <- type  # For consistency with sprout
+      self$name <- type  # name and type coincide for built-in Stan solvers
       self$rel_tol <- rel_tol
       self$abs_tol <- abs_tol
       self$max_num_steps <- max_num_steps

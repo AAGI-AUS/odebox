@@ -2,6 +2,17 @@
 # 
 # Stan code rendering functions for odebox package
 # Uses modern Stan ODE solvers (ode_rk45, ode_bdf, etc.)
+#
+# Attribution:
+#   Reading a Stan template from inst/ and filling placeholders with gsub()
+#   follows the approach in odemodeling (R/utils-stancode.R),
+#   https://github.com/jtimonen/odemodeling, Copyright (c) 2021, Juho Timonen,
+#   BSD 3-Clause License (see inst/COPYRIGHTS).
+#   odebox_render_desolve() follows csm_render_model() in csmbuilder
+#   (formerly csmdeveloper), https://github.com/palderman/csmbuilder,
+#   by Phillip D. Alderman and Pratishtha Poudel, GPL-3: the R function is
+#   built as text with one d<state>_dt rate line per state, then parsed and
+#   evaluated.
 
 #' Render complete Stan model using odebox framework
 #'
