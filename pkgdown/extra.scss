@@ -191,11 +191,13 @@ main table th {
 }
 
 // ── Blockquote ──────────────────────────────────────────────────────────────
+// A thin accent bar and upright text: no tinted box or italics, which read
+// heavily next to the body text. The bar follows the link colour, so it adapts
+// to dark mode.
 blockquote {
-  border-left: 4px solid var(--bs-border-color);
-  background-color: var(--bs-secondary-bg);
-  padding: 0.6rem 1.1rem;
-  border-radius: 0 6px 6px 0;
-  font-style: italic;
-  color: var(--bs-secondary-color);
+  border-left: 3px solid var(--bs-link-color);
+  padding: 0.15rem 0 0.15rem 1rem;
+  margin: 1.25rem 0;
+  color: var(--bs-body-color);
 }
+blockquote p:last-child { margin-bottom: 0; }
