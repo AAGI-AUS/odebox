@@ -25,8 +25,11 @@ Suggests:
     reshape2,
     tidyr,
     knitr,
+    nlme,
+    patchwork,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    tibble
 VignetteBuilder: knitr
 Additional_repositories: https://stan-dev.r-universe.dev
 SystemRequirements: CmdStan (https://mc-stan.org/cmdstanr/articles/cmdstanr.html)
