@@ -1,0 +1,28 @@
+bibentry(
+  bibtype = "Manual",
+  header = "To cite odebox in publications, please use:",
+  title = "{odebox}: Building and Fitting {ODE} Models in {Stan}",
+  author = person("Javier A.", "Fernandez"),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/jafernandez01/odebox"
+)
+
+bibentry(
+  bibtype = "Article",
+  header = "As odebox acts as an interface to Stan, please additionally cite:",
+  title = "{Stan}: A Probabilistic Programming Language",
+  author = c(
+    person("Bob", "Carpenter"), person("Andrew", "Gelman"),
+    person(c("Matthew", "D."), "Hoffman"), person("Daniel", "Lee"),
+    person("Ben", "Goodrich"), person("Michael", "Betancourt"),
+    person("Marcus", "Brubaker"), person("Jiqiang", "Guo"),
+    person("Peter", "Li"), person("Allen", "Riddell")
+  ),
+  journal = "Journal of Statistical Software",
+  year = "2017",
+  volume = "76",
+  number = "1",
+  pages = "1--32",
+  doi = "10.18637/jss.v076.i01"
+)
