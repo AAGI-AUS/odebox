@@ -1,0 +1,8 @@
+# Store and check out text files with LF line endings on every machine,
+# overriding core.autocrlf
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.rda binary
+*.rds binary
