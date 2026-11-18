@@ -190,7 +190,7 @@ wheat_data <- simulate_wheat_phenology(temperature_data)
 
 # Visualize Data
 
-```{r plot-synthetic-data, fig.height=10, out.width="100%"}
+```{r plot-synthetic-data, fig.height=10, out.width="100%", fig.cap="Simulated season: thermal time accumulates with temperature, heads appear around day 80, and green area peaks then declines with senescence."}
 # Temperature plot
 temp_plot <- ggplot2::ggplot(wheat_data$forcing_data, ggplot2::aes(x = dae, y = Tavg)) +
   ggplot2::geom_line(color = "red", alpha = 0.7) +
@@ -426,7 +426,7 @@ wheat_fit
 
 ## Diagnostics
 
-```{r diagnostics, fig.height=6, out.width="100%"}
+```{r diagnostics, fig.height=6, out.width="100%", fig.cap=c("Trace plots: the chains overlap for every parameter; r shows occasional excursions to high values.", "Posterior densities: the chains agree; r has a skewed posterior with a long right tail, so the data constrain it less than the others."), fig.alt=c("Trace plots of the seven phenology parameters", "Posterior densities by chain")}
 draws <- as_draws_array(wheat_fit)
 pars <- c("Tbase", "r", "maxcount", "TTL", "Alpha", "K", "senrate")
 
@@ -436,7 +436,7 @@ mcmc_dens_overlay(draws, pars = pars)
 
 ## Predictions
 
-```{r plot-results, fig.height=8, out.width="100%"}
+```{r plot-results, fig.height=8, out.width="100%", fig.cap="The fitted curves follow the true values (dashed) for all three states, including the sharp rise in head count around day 80."}
 # plot() titles each panel "definition (name)"; label the true values the same way
 state_labels <- vapply(wheat_model$state, function(s) paste0(s$definition, " (", s$name, ")"), "")
 

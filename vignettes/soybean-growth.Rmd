@@ -33,8 +33,8 @@ library(odebox)
 The data are in the `Soybean` dataset of the nlme package. `Variety` is the
 genotype (`F` for Forrest, a commercial variety, and `P` for a plant
 introduction), `Time` the days after planting and `weight` the average leaf
-weight per plant (g). We use the 1988 season: eight plots of each genotype, each
-sampled on the same ten days.
+weight per plant (g). We use the 1988 season: eight plots of each genotype,
+sampled on up to ten days between day 14 and day 77.
 
 
 ``` r
@@ -50,10 +50,9 @@ head(soy88)
 #> 4 1988F1       F   35  2.110
 #> 5 1988F1       F   42  3.560
 #> 6 1988F1       F   49  6.230
-table(soy88$Variety) / 10
-#> 
-#>   F   P 
-#> 7.6 8.0
+tapply(soy88$Plot, soy88$Variety, function(p) length(unique(p)))
+#> F P 
+#> 8 8
 ```
 
 
@@ -70,8 +69,8 @@ ggplot(soy88, aes(Time, weight, group = Plot, colour = Variety)) +
 ```
 
 <div class="figure">
-<img src="figures/soybean-growth-plot-data-1.png" alt="plot of chunk plot-data" width="100%" />
-<p class="caption">plot of chunk plot-data</p>
+<img src="figures/soybean-growth-plot-data-1.png" alt="Leaf weight follows an S-shaped curve in every plot; plots of both genotypes overlap, and some are still growing at the last sample." width="100%" />
+<p class="caption">Leaf weight follows an S-shaped curve in every plot; plots of both genotypes overlap, and some are still growing at the last sample.</p>
 </div>
 
 The curves are S-shaped: slow growth at first, a rapid phase, then a plateau.
@@ -223,8 +222,8 @@ plot(fit) +
 ```
 
 <div class="figure">
-<img src="figures/soybean-growth-plot-one-1.png" alt="plot of chunk plot-one" width="100%" />
-<p class="caption">plot of chunk plot-one</p>
+<img src="figures/soybean-growth-plot-one-1.png" alt="Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off at about 17 g." width="100%" />
+<p class="caption">Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off at about 17 g.</p>
 </div>
 
 `predict()` solves the ODE at any times without refitting: here, the expected
@@ -234,9 +233,9 @@ leaf weight two weeks after the last sample.
 ``` r
 predict(fit, times = c(77, 84, 91))
 #>   Time state     mean    lower    upper pred_lower pred_upper
-#> 1   77     W 16.68481 13.94344 20.12052   11.88164   23.36342
-#> 2   84     W 17.12463 14.15654 20.90787   12.07330   24.29375
-#> 3   91     W 17.31385 14.26645 21.35350   12.28249   24.65603
+#> 1   77     W 16.68481 13.94344 20.12052   11.92642   23.68378
+#> 2   84     W 17.12463 14.15654 20.90787   12.16984   24.03405
+#> 3   91     W 17.31385 14.26645 21.35350   12.30750   24.30617
 ```
 
 # Fitting Every Plot
@@ -286,8 +285,8 @@ ggplot(estimates, aes(mean, Plot, colour = Variety)) +
 ```
 
 <div class="figure">
-<img src="figures/soybean-growth-plot-all-1.png" alt="plot of chunk plot-all" width="100%" />
-<p class="caption">plot of chunk plot-all</p>
+<img src="figures/soybean-growth-plot-all-1.png" alt="Growth rates are similar and precise in all 16 plots; capacities are less certain, and their intervals overlap between genotypes." width="100%" />
+<p class="caption">Growth rates are similar and precise in all 16 plots; capacities are less certain, and their intervals overlap between genotypes.</p>
 </div>
 
 

@@ -249,8 +249,8 @@ mcmc_trace(draws, pars = pars)
 ```
 
 <div class="figure">
-<img src="figures/lotka-volterra-diagnostics-1.png" alt="plot of chunk diagnostics" width="100%" />
-<p class="caption">plot of chunk diagnostics</p>
+<img src="figures/lotka-volterra-diagnostics-1.png" alt="Trace plots of alpha, beta, gamma, delta and the two sigmas" width="100%" />
+<p class="caption">Trace plots: the four chains overlap with no trends, so the sampler has converged.</p>
 </div>
 
 ``` r
@@ -258,8 +258,8 @@ mcmc_dens_overlay(draws, pars = pars)
 ```
 
 <div class="figure">
-<img src="figures/lotka-volterra-diagnostics-2.png" alt="plot of chunk diagnostics" width="100%" />
-<p class="caption">plot of chunk diagnostics</p>
+<img src="figures/lotka-volterra-diagnostics-2.png" alt="Posterior densities by chain" width="100%" />
+<p class="caption">Posterior densities: the four chains agree for every parameter.</p>
 </div>
 
 ``` r
@@ -267,8 +267,8 @@ mcmc_pairs(draws, pars = c("alpha", "beta", "gamma", "delta"), off_diag_args = l
 ```
 
 <div class="figure">
-<img src="figures/lotka-volterra-diagnostics-3.png" alt="plot of chunk diagnostics" width="100%" />
-<p class="caption">plot of chunk diagnostics</p>
+<img src="figures/lotka-volterra-diagnostics-3.png" alt="Pairs plot of alpha, beta, gamma and delta" width="100%" />
+<p class="caption">Posterior pairs: the four rate parameters are strongly correlated, as faster prey growth (alpha) can be offset by faster predation (beta) and predator death (gamma).</p>
 </div>
 
 ## Predictions
@@ -284,8 +284,8 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 ```
 
 <div class="figure">
-<img src="figures/lotka-volterra-plot-fit-1.png" alt="plot of chunk plot-fit" width="100%" />
-<p class="caption">plot of chunk plot-fit</p>
+<img src="figures/lotka-volterra-plot-fit-1.png" alt="The fitted cycles follow both the hare and lynx pelts over 20 years; the light band shows where new yearly counts would fall." width="100%" />
+<p class="caption">The fitted cycles follow both the hare and lynx pelts over 20 years; the light band shows where new yearly counts would fall.</p>
 </div>
 
 `predict()` returns the same numbers as a data frame: at the observation times
@@ -297,12 +297,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 33.92374 29.31186 38.95639   22.12907   51.87532
-#> 2    1     u 49.26605 42.42450 57.22247   31.45758   76.70345
-#> 3    2     u 65.79206 55.81883 77.36066   42.02361  103.31942
-#> 4    3     u 65.78018 55.16373 78.08667   42.03120  101.81428
-#> 5    4     u 38.61023 32.26302 45.81042   24.09027   60.66659
-#> 6    5     u 19.31132 16.56744 22.47185   12.57044   29.61742
+#> 1    0     u 33.92374 29.31186 38.95639   21.59154   51.25388
+#> 2    1     u 49.26605 42.42450 57.22247   31.61480   76.99479
+#> 3    2     u 65.79206 55.81883 77.36066   42.99364  102.83216
+#> 4    3     u 65.78018 55.16373 78.08667   41.96000   99.63607
+#> 5    4     u 38.61023 32.26302 45.81042   24.23835   60.74254
+#> 6    5     u 19.31132 16.56744 22.47185   12.53505   29.36378
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
@@ -429,8 +429,8 @@ ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = spec
 ```
 
 <div class="figure">
-<img src="figures/lotka-volterra-desolve-function-1.png" alt="plot of chunk desolve-function" width="100%" />
-<p class="caption">plot of chunk desolve-function</p>
+<img src="figures/lotka-volterra-desolve-function-1.png" alt="The same model solved with deSolve at illustrative parameter values (not the fitted ones): predator peaks lag prey peaks, the classic Lotka-Volterra cycle." width="100%" />
+<p class="caption">The same model solved with deSolve at illustrative parameter values (not the fitted ones): predator peaks lag prey peaks, the classic Lotka-Volterra cycle.</p>
 </div>
 
 # Summary

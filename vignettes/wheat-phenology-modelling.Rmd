@@ -215,8 +215,8 @@ temp_plot / pheno_plot
 ```
 
 <div class="figure">
-<img src="figures/wheat-phenology-modelling-plot-synthetic-data-1.png" alt="plot of chunk plot-synthetic-data" width="100%" />
-<p class="caption">plot of chunk plot-synthetic-data</p>
+<img src="figures/wheat-phenology-modelling-plot-synthetic-data-1.png" alt="Simulated season: thermal time accumulates with temperature, heads appear around day 80, and green area peaks then declines with senescence." width="100%" />
+<p class="caption">Simulated season: thermal time accumulates with temperature, heads appear around day 80, and green area peaks then declines with senescence.</p>
 </div>
 
 # Model Specification
@@ -463,8 +463,8 @@ mcmc_trace(draws, pars = pars)
 ```
 
 <div class="figure">
-<img src="figures/wheat-phenology-modelling-diagnostics-1.png" alt="plot of chunk diagnostics" width="100%" />
-<p class="caption">plot of chunk diagnostics</p>
+<img src="figures/wheat-phenology-modelling-diagnostics-1.png" alt="Trace plots of the seven phenology parameters" width="100%" />
+<p class="caption">Trace plots: the chains overlap for every parameter; r shows occasional excursions to high values.</p>
 </div>
 
 ``` r
@@ -472,8 +472,8 @@ mcmc_dens_overlay(draws, pars = pars)
 ```
 
 <div class="figure">
-<img src="figures/wheat-phenology-modelling-diagnostics-2.png" alt="plot of chunk diagnostics" width="100%" />
-<p class="caption">plot of chunk diagnostics</p>
+<img src="figures/wheat-phenology-modelling-diagnostics-2.png" alt="Posterior densities by chain" width="100%" />
+<p class="caption">Posterior densities: the chains agree; r has a skewed posterior with a long right tail, so the data constrain it less than the others.</p>
 </div>
 
 ## Predictions
@@ -497,8 +497,8 @@ plot(wheat_fit, interval = 0.95) +
 ```
 
 <div class="figure">
-<img src="figures/wheat-phenology-modelling-plot-results-1.png" alt="plot of chunk plot-results" width="100%" />
-<p class="caption">plot of chunk plot-results</p>
+<img src="figures/wheat-phenology-modelling-plot-results-1.png" alt="The fitted curves follow the true values (dashed) for all three states, including the sharp rise in head count around day 80." width="100%" />
+<p class="caption">The fitted curves follow the true values (dashed) for all three states, including the sharp rise in head count around day 80.</p>
 </div>
 
 The daily predictions are available as a data frame:

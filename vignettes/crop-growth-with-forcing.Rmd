@@ -122,8 +122,8 @@ radiation_plot / biomass_plot
 ```
 
 <div class="figure">
-<img src="figures/crop-growth-with-forcing-plot-synthetic-data-1.png" alt="plot of chunk plot-synthetic-data" width="100%" />
-<p class="caption">plot of chunk plot-synthetic-data</p>
+<img src="figures/crop-growth-with-forcing-plot-synthetic-data-1.png" alt="Simulated season: biomass (points; dashed, the true curve) rises while radiation is high and declines after day 110 as radiation falls and senescence takes over." width="100%" />
+<p class="caption">Simulated season: biomass (points; dashed, the true curve) rises while radiation is high and declines after day 110 as radiation falls and senescence takes over.</p>
 </div>
 
 # Model Specification
@@ -286,8 +286,8 @@ mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "SLA", "r", "sigm
 ```
 
 <div class="figure">
-<img src="figures/crop-growth-with-forcing-diagnostics-1.png" alt="plot of chunk diagnostics" width="100%" />
-<p class="caption">plot of chunk diagnostics</p>
+<img src="figures/crop-growth-with-forcing-diagnostics-1.png" alt="Trace plots: the four chains overlap with no trends, so the sampler has converged for every parameter." width="100%" />
+<p class="caption">Trace plots: the four chains overlap with no trends, so the sampler has converged for every parameter.</p>
 </div>
 
 ## Predictions
@@ -305,8 +305,8 @@ plot(wheat_fit, interval = 0.95) +
 ```
 
 <div class="figure">
-<img src="figures/crop-growth-with-forcing-plot-results-1.png" alt="plot of chunk plot-results" width="100%" />
-<p class="caption">plot of chunk plot-results</p>
+<img src="figures/crop-growth-with-forcing-plot-results-1.png" alt="The fitted curve follows the true biomass (dashed) closely through growth and senescence; the prediction band covers the scatter of the measurements." width="100%" />
+<p class="caption">The fitted curve follows the true biomass (dashed) closely through growth and senescence; the prediction band covers the scatter of the measurements.</p>
 </div>
 
 ## Predicting with New Weather
@@ -337,8 +337,8 @@ ggplot2::ggplot(scenarios, ggplot2::aes(day, mean, colour = season, fill = seaso
 ```
 
 <div class="figure">
-<img src="figures/crop-growth-with-forcing-new-weather-1.png" alt="plot of chunk new-weather" width="100%" />
-<p class="caption">plot of chunk new-weather</p>
+<img src="figures/crop-growth-with-forcing-new-weather-1.png" alt="With 30% less radiation, predicted peak biomass falls by about a third, from about 1450 to 1000 g/m², with no refit." width="100%" />
+<p class="caption">With 30% less radiation, predicted peak biomass falls by about a third, from about 1450 to 1000 g/m², with no refit.</p>
 </div>
 
 # Summary

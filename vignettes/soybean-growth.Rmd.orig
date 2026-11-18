@@ -44,8 +44,8 @@ library(odebox)
 The data are in the `Soybean` dataset of the nlme package. `Variety` is the
 genotype (`F` for Forrest, a commercial variety, and `P` for a plant
 introduction), `Time` the days after planting and `weight` the average leaf
-weight per plant (g). We use the 1988 season: eight plots of each genotype, each
-sampled on the same ten days.
+weight per plant (g). We use the 1988 season: eight plots of each genotype,
+sampled on up to ten days between day 14 and day 77.
 
 ```{r data}
 soy <- as.data.frame(Soybean)
@@ -53,10 +53,10 @@ soy$Plot <- as.character(soy$Plot)
 soy$Variety <- as.character(soy$Variety)
 soy88 <- soy[soy$Year == "1988", c("Plot", "Variety", "Time", "weight")]
 head(soy88)
-table(soy88$Variety) / 10
+tapply(soy88$Plot, soy88$Variety, function(p) length(unique(p)))
 ```
 
-```{r plot-data, fig.height=4}
+```{r plot-data, fig.height=4, fig.cap="Leaf weight follows an S-shaped curve in every plot; plots of both genotypes overlap, and some are still growing at the last sample."}
 variety_colours <- c(F = "#2a78d6", P = "#eb6834")
 
 ggplot(soy88, aes(Time, weight, group = Plot, colour = Variety)) +
@@ -190,7 +190,7 @@ the same table as a data frame.
 `plot()` shows the measurements with the fitted curve, its credible interval
 and the interval for new measurements.
 
-```{r plot-one, fig.height=4}
+```{r plot-one, fig.height=4, fig.cap="Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off at about 17 g."}
 plot(fit) +
   labs(x = "Days after planting", y = "Leaf weight per plant (g)")
 ```
@@ -232,7 +232,7 @@ max(estimates$rhat)
 All chains agree (largest R-hat `r round(max(estimates$rhat), 3)`). The
 estimates for each plot, with 90% credible intervals:
 
-```{r plot-all, fig.height=5}
+```{r plot-all, fig.height=5, fig.cap='Growth rates are similar and precise in all 16 plots; capacities are less certain, and their intervals overlap between genotypes.'}
 estimates$parameter <- factor(estimates$parameter, levels = c("r", "K"),
                               labels = c("r: growth rate (1/day)", "K: capacity (g)"))
 

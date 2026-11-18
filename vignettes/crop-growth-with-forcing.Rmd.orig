@@ -112,7 +112,7 @@ obs_data <- dplyr::left_join(radiation_data[radiation_data$day %in% obs_days, ],
 
 # Visualize Data
 
-```{r plot-synthetic-data, fig.height=6, out.width="100%"}
+```{r plot-synthetic-data, fig.height=6, out.width="100%", fig.cap="Simulated season: biomass (points; dashed, the true curve) rises while radiation is high and declines after day 110 as radiation falls and senescence takes over."}
 radiation_plot <- ggplot2::ggplot(full_data_daily, ggplot2::aes(x = day, y = radiation)) +
   ggplot2::geom_line(color = "orange", linewidth = 0.7) +
   ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), color = "darkorange", size = 1.5) +
@@ -260,7 +260,7 @@ wheat_fit
 
 ## Diagnostics
 
-```{r diagnostics, out.width="100%"}
+```{r diagnostics, out.width="100%", fig.cap="Trace plots: the four chains overlap with no trends, so the sampler has converged for every parameter."}
 mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "SLA", "r", "sigma[1]"))
 ```
 
@@ -269,7 +269,7 @@ mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "SLA", "r", "sigm
 `plot()` shows the measured biomass with the fitted daily curve, its credible
 interval and the prediction interval for new measurements.
 
-```{r plot-results, out.width="100%"}
+```{r plot-results, out.width="100%", fig.cap="The fitted curve follows the true biomass (dashed) closely through growth and senescence; the prediction band covers the scatter of the measurements."}
 plot(wheat_fit, interval = 0.95) +
   ggplot2::geom_line(data = wheat_full, ggplot2::aes(x = day, y = biomass_true),
                      linetype = "dashed", colour = "grey40") +
@@ -282,7 +282,7 @@ plot(wheat_fit, interval = 0.95) +
 Because the forcing is data, the fitted model can predict biomass under other
 weather without refitting. Here, a season with 30% less radiation:
 
-```{r new-weather, out.width="100%"}
+```{r new-weather, out.width="100%", fig.cap="With 30% less radiation, predicted peak biomass falls by about a third, from about 1450 to 1000 g/m², with no refit."}
 dull_season <- radiation_data %>%
   dplyr::mutate(radiation = 0.7 * radiation)
 

@@ -224,7 +224,7 @@ errors (`sigma`). `summary(fit)` returns the same table as a data frame.
 
 The draws work with the posterior and bayesplot packages.
 
-```{r diagnostics, out.width="100%"}
+```{r diagnostics, out.width="100%", fig.cap=c("Trace plots: the four chains overlap with no trends, so the sampler has converged.", "Posterior densities: the four chains agree for every parameter.", "Posterior pairs: the four rate parameters are strongly correlated, as faster prey growth (alpha) can be offset by faster predation (beta) and predator death (gamma)."), fig.alt=c("Trace plots of alpha, beta, gamma, delta and the two sigmas", "Posterior densities by chain", "Pairs plot of alpha, beta, gamma and delta")}
 draws <- as_draws_array(fit)
 pars <- c("alpha", "beta", "gamma", "delta", "sigma[1]", "sigma[2]")
 
@@ -239,7 +239,7 @@ mcmc_pairs(draws, pars = c("alpha", "beta", "gamma", "delta"), off_diag_args = l
 credible interval and the prediction interval for new observations. By default
 it predicts on a yearly grid; `times` gives a finer one for smooth curves.
 
-```{r plot-fit, out.width="100%"}
+```{r plot-fit, out.width="100%", fig.cap="The fitted cycles follow both the hare and lynx pelts over 20 years; the light band shows where new yearly counts would fall."}
 plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
   ggplot2::labs(x = "Years since 1900", y = "Pelts (thousands)")
 ```
@@ -266,7 +266,7 @@ odebox_stancode(fit)
 
 # Generate deSolve-Compatible Function
 
-```{r desolve-function}
+```{r desolve-function, fig.cap="The same model solved with deSolve at illustrative parameter values (not the fitted ones): predator peaks lag prey peaks, the classic Lotka-Volterra cycle."}
 # Generate deSolve function for the model
 lv_desolve_fun <- odebox_render_desolve(lv_model, name = "lotka_volterra")
 
