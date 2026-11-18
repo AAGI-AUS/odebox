@@ -7,3 +7,8 @@
 docs
 tests/testthat/_problems/
 tests/testthat/testthat-problems.rds
+
+# Personal editor settings and private development notes
+.vscode/
+.radian_profile
+dev/
