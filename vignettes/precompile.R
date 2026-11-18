@@ -13,7 +13,9 @@
 local({
   old <- setwd("vignettes")
   on.exit(setwd(old))
-  unlink("figures", recursive = TRUE)
+  # knitr overwrites figures with the same name. The folder is not deleted
+  # first: with the package in OneDrive, syncing the deletion can remove
+  # figures written just after it.
 
   for (orig in list.files(pattern = "\\.Rmd\\.orig$")) {
     message("Knitting ", orig)
