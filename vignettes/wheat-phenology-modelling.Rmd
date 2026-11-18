@@ -19,44 +19,44 @@ The model captures three key aspects of wheat development: thermal time accumula
 
 ### State variables and equations
 
-**1. Thermal Time Accumulation:**
-$$\frac{dTT}{dt} = T_{avg}(t) \cdot S_{switch}\left(\frac{T_{avg}(t) + 273.15}{T_{base} + 273.15}\right)$$
+**1. Thermal time:**
+$$\frac{d\mathrm{TT}}{dt} = T_{\mathrm{avg}}(t) \cdot S\left(\frac{T_{\mathrm{avg}}(t) + 273.15}{T_{\mathrm{base}} + 273.15}\right)$$
 
-**2. Head Count Development:**
-$$\frac{dCount}{dt} = \max\left(0, r \cdot \frac{dTT}{dt} \cdot Count \cdot \log\left(\frac{maxcount}{Count}\right) \cdot S_{switch}\left(\frac{TT}{TTL}\right)\right)$$
+**2. Head count:**
+$$\frac{d\mathrm{Count}}{dt} = \max\left(0,\; r \cdot \frac{d\mathrm{TT}}{dt} \cdot \mathrm{Count} \cdot \log\left(\frac{\mathrm{maxcount}}{\mathrm{Count}}\right) \cdot S\left(\frac{\mathrm{TT}}{\mathrm{TTL}}\right)\right)$$
 
-**3. Green Area Index (GAI):**
-$$\frac{dGAI}{dt} = \alpha \cdot \frac{dTT}{dt} \cdot GAI \cdot e^{-K \cdot GAI} \cdot \left(1 - S_{switch}\left(\frac{TT}{TTL}\right)\right) - GAI \cdot senrate \cdot \frac{dTT}{dt} \cdot S_{switch}\left(\frac{TT}{TTL}\right)$$
+**3. Green area index:**
+$$\frac{d\mathrm{GAI}}{dt} = \alpha \cdot \frac{d\mathrm{TT}}{dt} \cdot \mathrm{GAI} \cdot e^{-K \cdot \mathrm{GAI}} \cdot \left(1 - S\left(\frac{\mathrm{TT}}{\mathrm{TTL}}\right)\right) - \mathrm{GAI} \cdot \mathrm{senrate} \cdot \frac{d\mathrm{TT}}{dt} \cdot S\left(\frac{\mathrm{TT}}{\mathrm{TTL}}\right)$$
 
-Where $S_{switch}(x, \text{threshold}) = \frac{1}{1 + e^{-100 \cdot (x/\text{threshold} - 1)}}$ is a smooth switching function.
+where $S(x) = \frac{1}{1 + e^{-100 \cdot (x - 1)}}$ is a smooth switch from 0 to 1 as $x$ passes 1.
 
 ### Variables and parameters
 
-**State Variables:**
+**State variables:**
 
-- $TT(t)$ = Accumulated thermal time [°C·day]
-- $Count(t)$ = Head count [heads/m²]
-- $GAI(t)$ = Green area index [m²/m²]
+- $\mathrm{TT}(t)$ = accumulated thermal time [°C·day]
+- $\mathrm{Count}(t)$ = head count [heads/m²]
+- $\mathrm{GAI}(t)$ = green area index [m²/m²]
 
-**Forcing Variable:**
+**Forcing variable:**
 
-- $T_{avg}(t)$ = Daily average temperature [°C]
+- $T_{\mathrm{avg}}(t)$ = daily average temperature [°C]
 
 **Parameters:**
 
-- $T_{base}$ = Base temperature [°C]
-- $r$ = Head count growth rate [1/°C·day]
-- $maxcount$ = Maximum head count [heads/m²]
-- $TTL$ = Thermal time at leaf expansion end [°C·day]
+- $T_{\mathrm{base}}$ = base temperature [°C]
+- $r$ = head count growth rate [1/°C·day]
+- $\mathrm{maxcount}$ = maximum head count [heads/m²]
+- $\mathrm{TTL}$ = thermal time at the end of leaf expansion [°C·day]
 - $\alpha$ = GAI growth rate [1/°C·day]
-- $K$ = Light extinction coefficient [m²/m²]
-- $senrate$ = Senescence rate [1/°C·day]
+- $K$ = light extinction coefficient [m²/m²]
+- $\mathrm{senrate}$ = senescence rate [1/°C·day]
 
 The model uses appropriate likelihood distributions for each state variable:
 
-- **Thermal Time**: Normal distribution (continuous accumulated temperature)
-- **Head Count**: Normal distribution (counts averaged over the sampled area)
-- **GAI**: Normal distribution (continuous area measurement)
+- **Thermal time**: normal distribution (continuous accumulated temperature)
+- **Head count**: normal distribution (counts averaged over the sampled area)
+- **GAI**: normal distribution (continuous area measurement)
 
 # Load required packages
 

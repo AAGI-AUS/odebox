@@ -29,16 +29,21 @@ This vignette demonstrates how to specify and fit a crop growth model with time-
 
 The model is based on radiation use efficiency (RUE) and incorporates daily solar radiation as a forcing variable. The crop biomass dynamics are described by:
 
-$$\frac{dB}{dt} = RUE \cdot f_{int} \cdot R(t) - r \cdot B$$
+$$\frac{dB}{dt} = \mathrm{RUE} \cdot f_{\mathrm{int}} \cdot R(t) - r \cdot B,
+\qquad f_{\mathrm{int}} = 1 - e^{-\kappa \cdot \mathrm{LAI}},
+\qquad \mathrm{LAI} = \mathrm{SLA} \cdot B$$
+
+so the leaf area index, and with it the light intercepted, grows with the
+biomass itself.
 
 Where:
 
 - $B$ = above-ground biomass (g/m²)
-- $RUE$ = radiation use efficiency (g/MJ)
-- $f_{int}$ = fraction of intercepted radiation = $1 - e^{-\kappa \cdot LAI}$
+- $\mathrm{RUE}$ = radiation use efficiency (g/MJ)
+- $f_{\mathrm{int}}$ = fraction of intercepted radiation = $1 - e^{-\kappa \cdot \mathrm{LAI}}$
 - $\kappa$ = light extinction coefficient (dimensionless)
-- $LAI$ = leaf area index = $SLA \cdot B$ (m²/m²)
-- $SLA$ = specific leaf area (m²/g)
+- $\mathrm{LAI}$ = leaf area index = $\mathrm{SLA} \cdot B$ (m²/m²)
+- $\mathrm{SLA}$ = specific leaf area (m²/g)
 - $R(t)$ = daily solar radiation forcing (MJ/m²/day)
 - $r$ = respiration/senescence rate (1/day)
 
