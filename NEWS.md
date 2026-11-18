@@ -1,0 +1,84 @@
+# odebox 0.2.0
+
+First public version. odebox is repositioned as a toolbox for building and
+fitting ODE models in Stan, such as process-based crop and ecological models
+driven by forcing data.
+
+## New features
+
+* `odebox_fit()` builds, compiles and samples a model in one call, and returns
+  an `odebox_fit` object with `print()`, `summary()` (posterior summaries with
+  R-hat and effective sample sizes), `plot()` and `predict()` methods, and
+  `as_draws()`, `as_draws_array()` and `as_draws_df()` for the posterior draws.
+* `predict()` solves the ODE for every posterior draw at the observation times,
+  on a daily grid, or at any `times`, and under new forcing data
+  (`newforcing`), without refitting. It returns credible intervals for the
+  curve and prediction intervals for new observations.
+* `odebox_stancode()` returns the generated Stan code of a fit.
+* Compiled Stan programs are cached (`getOption("odebox.stan_dir")`), and
+  solver settings are passed as data, so changing them does not recompile.
+* New vignette: soybean growth, fitting field plots one at a time and comparing
+  with nonlinear least squares.
+
+## Breaking changes
+
+* The prior on each state's initial value is now `init_prior`, and it is
+  required. It used to be called `init_error_prior` and, when omitted, fell back
+  to `error_prior`, the prior on the measurement error. `init_error_prior` is
+  still accepted, with a warning.
+* The gamma likelihood now has mean `z` and coefficient of variation `sigma`,
+  matching its random-number generator; it used `log(z)` as its shape. The
+  probit link now uses `inv_Phi()` (it used the inverse link). The Poisson
+  likelihood is removed until observations can be integers.
+* Removed from the exported functions: `odebox_create_solver()`,
+  `odebox_extract_predictions()`, `odebox_transformed_data_block()` and the
+  block renderers `odebox_data_block()`, `odebox_model_block()`,
+  `odebox_parameters_block()`, `odebox_render_generated_quantities()`,
+  `odebox_render_odefun()` and `odebox_render_transformed_parameters()`. Use
+  `odebox_fit()`, or `odebox_render_stan()` for the complete Stan program.
+* `odebox_prepare_data()` gains `solver` and `t0` and loses
+  `include_predictions`.
+
+## Bug fixes
+
+* The start time was fixed at 0; it is now `t0` (`odebox_fit(t0 = )`), and an
+  error is given if an observation is not after it.
+* Default settings of `odebox_ode_bdf()` and `odebox_ode_adams()` generated
+  `max_num_steps` as `1e+08`, which Stan rejects.
+* A parameter named `k` or `n` clashed with loop indices in the generated code.
+* `d()` references matched inside other function names, such as `round()`.
+* Predictions were attached to the wrong state when the likelihood listed the
+  states in a different order from the model.
+* Tolerances were ignored, or dropped when equal to some values, in the
+  generated code.
+* The Euler solver overshot when the gap between output times was not a
+  multiple of `dt`.
+* Observations were constrained to be positive, so normal data could not be
+  negative.
+* Predictions on a full grid matched observations to the nearest whole time,
+  which was wrong for times such as 2.5.
+* The deSolve export ignored `d()` references and forcing.
+* Names are checked as valid Stan identifiers and against reserved names.
+
+## Other changes
+
+* Progress is reported with `message()` behind a `verbose` argument; the C++
+  compiler's output and Stan's progress during prediction no longer reach the
+  console.
+* A test suite covers the constructors, data preparation, the generated Stan
+  code, agreement between Stan and deSolve, the likelihood densities and
+  parameter recovery.
+
+## Known limitations
+
+* Each fit is one time series (e.g. one plot). Several series in one model and
+  parameters that vary between groups are in development.
+* The initial values given to `odebox_fit()` are treated as observations at
+  `t0`, with the same measurement error as the other observations.
+* Initial states are constrained to be positive, so states that can be
+  negative are not supported yet.
+
+# odebox 0.1.0
+
+* Initial development version: model specification, Stan code generation and
+  deSolve export.

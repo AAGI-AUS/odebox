@@ -13,35 +13,113 @@ knitr::opts_chunk$set(
 )
 ```
 
-# odebox: Bayesian ODE Modeling with Stan <img src="man/figures/logo.png" align="right" height="139" alt="" />
+# odebox: a toolbox for building and fitting ODE models in Stan <img src="man/figures/logo.png" align="right" height="139" alt="" />
 
 <!-- badges: start -->
 [![lifecycle](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![Project Status: Active](https://img.shields.io/badge/project%20status-active-brightgreen.svg)](https://www.repostatus.org/#active)
 <!-- badges: end -->
 
-> **ode·box** /ˈoʊdi ˌbɑks/: A toolbox for modelling ordinary differential equations (ODEs) in Bayesian using Stan.
+> **ode·box** /ˈoʊdi ˌbɑks/: a toolbox for building and fitting ordinary
+> differential equation (ODE) models in Stan.
 
-**odebox** is an R package for Bayesian ordinary differential equation (ODE) modeling using Stan's native ODE solvers. It provides a declarative, user-friendly interface for building ODE models while leveraging the performance and reliability of Stan.
+Process-based models of crop growth, phenology and ecological dynamics are
+usually written as ODEs driven by weather and other inputs. **odebox** lets you
+declare such a model in R (its states, parameters and priors, forcing data and a
+likelihood for each observed state) and then writes the Stan program, fits it
+and returns posterior summaries, plots and predictions. You do not need to write
+Stan code.
 
-## Key Features
+## Key features
 
-- Stan integration (native and custom ODE solvers)
-- Declarative syntax for states, parameters, and equations
-- Multiple solver support (rk45, bdf, adams, ckrk, euler)
-- Automatic Stan code generation
-- One-call fitting with `odebox_fit()`, with `summary()`, `predict()` and `plot()` methods
-- Predictions under new forcing data (e.g. another season's weather) without refitting
-- Flexible output for Stan and deSolve
+- Models declared in R: rate equations as formulas, parameters with priors and
+  bounds, and states that can use other states' rates (`d(state)`)
+- Forcing data such as daily weather, interpolated inside the ODE
+- A likelihood for each observed state: normal (identity, log, logit or probit
+  link), lognormal or gamma
+- Stan's ODE solvers (`rk45`, `bdf`, `adams`, `ckrk`) and a fixed-step Euler
+  solver
+- One call to fit, `odebox_fit()`, with `print()`, `summary()`, `plot()` and
+  `predict()` methods, and posterior draws through the posterior package
+- Predictions at new times or under new forcing data (e.g. another season's
+  weather) without refitting
+- The generated Stan code is available (`odebox_stancode()`), and models can be
+  exported for simulation with deSolve (`odebox_render_desolve()`)
 
-## Documentation & Examples
+## Installation
 
-See the `vignettes/` directory for detailed examples and usage:
+odebox fits models with [CmdStan](https://mc-stan.org/users/interfaces/cmdstan)
+through the [cmdstanr](https://mc-stan.org/cmdstanr/) package, which is not on
+CRAN. Install both first:
+
+```{r, eval = FALSE}
+install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
+cmdstanr::install_cmdstan()
+```
+
+Then install odebox from GitHub:
+
+```{r, eval = FALSE}
+# install.packages("remotes")
+remotes::install_github("jafernandez01/odebox")
+```
+
+## Example
+
+Logistic growth of leaf weight in one soybean plot, from the `Soybean` data of
+the nlme package:
+
+```{r, eval = FALSE}
+library(odebox)
+
+soy <- nlme::Soybean
+plot_F1 <- soy[soy$Plot == "1988F1", ]
+
+model <- odebox_create_model(
+  name = "logistic",
+  state = list(
+    odebox_create_state("W", "Leaf weight per plant", "g", ~ r * W * (1 - W / K))
+  ),
+  parms = list(
+    odebox_create_parameter("r", "Relative growth rate", "1/day", "normal(0.12, 0.05)", "<lower=0>"),
+    odebox_create_parameter("K", "Maximum leaf weight", "g", "normal(20, 8)", "<lower=0>")
+  )
+)
+
+likelihood <- odebox_create_likelihood(list(
+  W = list(distribution = "lognormal", link = "log",
+           error_prior = "normal(0, 0.5)", init_prior = "lognormal(log(0.1), 1)")
+))
+
+# The first sample (day 14) gives the initial condition
+fit <- odebox_fit(
+  model, likelihood, odebox_ode_rk45(),
+  data = plot_F1[plot_F1$Time > 14, ], time = "Time",
+  initial_conditions = c(W = plot_F1$weight[plot_F1$Time == 14]),
+  state_mapping = c(W = "weight"), t0 = 14,
+  chains = 4, parallel_chains = 4, seed = 1
+)
+
+fit
+plot(fit)
+predict(fit, times = c(84, 91))
+```
+
+## Documentation and examples
+
+The vignettes work through complete examples:
 
 - Lotka-Volterra predator-prey model
 - Wheat phenology with temperature forcing
 - Crop growth with environmental forcing
 - Soybean growth: fitting field plots, compared with nonlinear least squares
+
+## In development
+
+This is an early version: each fit is one time series (e.g. one plot). Work in
+progress includes fitting many series in one model, with parameters that vary
+between groups such as varieties or sites (partial pooling) and parameter
+formulas for treatment effects.
 
 ## Citation
 

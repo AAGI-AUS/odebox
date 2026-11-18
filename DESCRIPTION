@@ -1,43 +1,57 @@
 Package: odebox
-Title: Modern Bayesian ODE Modeling with Stan Native Solvers
-Version: 0.1.0
+Title: Building and Fitting ODE Models in 'Stan'
+Version: 0.2.0
 Authors@R: c(
     person("Javier A.", "Fernandez", , "j.fernandez@uq.edu.au", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0002-4862-2461")),
     person("The University of Queensland", role = "cph"),
     person("Juho", "Timonen", role = c("ctb", "cph"),
-           comment = "Author of code adapted from odemodeling; see inst/COPYRIGHTS"))
-Description: A package for Bayesian ordinary differential equation (ODE) modeling using Stan. odebox provides tools for creating ODE models with declarative syntax, defining parameters and priors, and generating Stan code.
+           comment = "Author of code adapted from odemodeling; see inst/COPYRIGHTS")
+  )
+Description: Builds and fits Bayesian models based on ordinary
+    differential equations (ODEs) in 'Stan', such as process-based crop
+    and ecological models driven by weather or other forcing data. Models
+    are declared in R as states, parameters with priors, forcing variables
+    and a likelihood for each observed state. 'odebox' generates the
+    'Stan' program, fits it with 'cmdstanr', and returns posterior
+    summaries, plots and predictions at new times or under new forcing
+    data without refitting. Models can also be exported as functions for
+    simulation with 'deSolve'.
 License: GPL (>= 3)
-Encoding: UTF-8
-Roxygen: list(markdown = TRUE)
+URL: https://github.com/jafernandez01/odebox,
+    https://jafernandez01.github.io/odebox/
+BugReports: https://github.com/jafernandez01/odebox/issues
+Depends: 
+    R (>= 4.0.0)
 Imports:
     posterior,
     R6,
     stats,
     utils
 Suggests:
+    bayesplot,
     cmdstanr,
     deSolve,
-    ggplot2,
     dplyr,
-    bayesplot,
-    reshape2,
-    tidyr,
+    ggplot2,
     knitr,
     nlme,
     patchwork,
+    reshape2,
     rmarkdown,
     testthat (>= 3.0.0),
-    tibble
-VignetteBuilder: knitr
+    tibble,
+    tidyr
+VignetteBuilder: 
+    knitr
 Additional_repositories: https://stan-dev.r-universe.dev
-SystemRequirements: CmdStan (https://mc-stan.org/cmdstanr/articles/cmdstanr.html)
-Depends: R (>= 4.0.0)
-Note: This package adapts code from odemodeling (BSD 3-Clause License;
-    see inst/COPYRIGHTS) and builds on design patterns from csmstan (BSD
-    3-Clause License) and csmbuilder, formerly csmdeveloper (GPL-3 License).
-URL: https://github.com/jafernandez01/odebox, https://jafernandez01.github.io/odebox/
-BugReports: https://github.com/jafernandez01/odebox/issues
-Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
+Config/testthat/edition: 3
+Encoding: UTF-8
+Note: This package adapts code from odemodeling (BSD 3-Clause License; see
+    inst/COPYRIGHTS) and builds on design patterns from csmstan (BSD
+    3-Clause License) and csmbuilder, formerly csmdeveloper (GPL-3
+    License).
+Roxygen: list(markdown = TRUE)
+SystemRequirements: CmdStan
+    (https://mc-stan.org/cmdstanr/articles/cmdstanr.html)
