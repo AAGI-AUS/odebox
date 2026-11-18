@@ -302,6 +302,63 @@ ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = spec
 
 This vignette specified a Lotka-Volterra model with odebox, fitted it with `odebox_fit()`, checked the sampler with bayesplot, and summarised the fit with `plot()` and `predict()`. The same model definition also runs in deSolve through `odebox_render_desolve()`.
 
+# Appendix: Working with the Stan Code Directly
+
+`odebox_fit()` does three things: it writes the Stan program, builds the data
+list and samples with cmdstanr. Each step is also available on its own, for
+when you want to read or edit the Stan code, run it with other tools, or keep
+the `.stan` file with an analysis.
+
+`odebox_render_stan()` returns the Stan program, which we write to a file.
+`include_predictions = "none"` leaves out the generated quantities, as
+`odebox_fit()` does; `"fitted"` or `"full"` add predictions at the observation
+times or on a daily grid.
+
+```{r appendix-code}
+stan_code <- odebox_render_stan(lv_model, rk45_solver, likelihood = lv_likelihood,
+                                include_predictions = "none")
+stan_file <- file.path(tempdir(), "lotka_volterra.stan")
+writeLines(stan_code, stan_file)
+```
+
+`odebox_prepare_data()` builds the matching data list. It needs the same solver,
+as the solver's settings are passed to Stan as data.
+
+```{r appendix-data}
+stan_data <- odebox_prepare_data(
+  lv_model, lv_observations,
+  indep_col = "Year",
+  state_mapping = c(u = "Hare", v = "Lynx"),
+  initial_conditions = lv_initial_conditions,
+  solver = rk45_solver,
+  verbose = FALSE
+)
+names(stan_data)
+```
+
+The file and the data then work with cmdstanr directly. With the same settings
+and seed, the result matches `odebox_fit()`:
+
+```{r appendix-fit}
+stan_model <- cmdstanr::cmdstan_model(stan_file, quiet = TRUE)
+direct_fit <- stan_model$sample(
+  data = stan_data,
+  chains = 4, parallel_chains = 4, iter_warmup = 500, iter_sampling = 500,
+  seed = 123, refresh = 0, show_messages = FALSE, show_exceptions = FALSE
+)
+
+parameters <- c("alpha", "beta", "gamma", "delta")
+data.frame(
+  parameter = parameters,
+  odebox_fit = summary(fit, variables = parameters)$mean,
+  cmdstanr = direct_fit$summary(parameters)$mean
+)
+```
+
+The `summary()`, `plot()` and `predict()` methods need an `odebox_fit`, so with
+this route you summarise the draws yourself, e.g. with the posterior and
+bayesplot packages.
+
 # References
 
 Carpenter, B. (2018). Predator-Prey Population Dynamics: the Lotka-Volterra model in Stan. *Stan Case Studies*, 6(1). https://mc-stan.org/learn-stan/case-studies/lotka-volterra-predator-prey.html

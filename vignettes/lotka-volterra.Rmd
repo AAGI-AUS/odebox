@@ -297,12 +297,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 33.92374 29.31186 38.95639   21.59154   51.25388
-#> 2    1     u 49.26605 42.42450 57.22247   31.61480   76.99479
-#> 3    2     u 65.79206 55.81883 77.36066   42.99364  102.83216
-#> 4    3     u 65.78018 55.16373 78.08667   41.96000   99.63607
-#> 5    4     u 38.61023 32.26302 45.81042   24.23835   60.74254
-#> 6    5     u 19.31132 16.56744 22.47185   12.53505   29.36378
+#> 1    0     u 33.92374 29.31186 38.95639   22.12907   51.87532
+#> 2    1     u 49.26605 42.42450 57.22247   31.45758   76.70345
+#> 3    2     u 65.79206 55.81883 77.36066   42.02361  103.31942
+#> 4    3     u 65.78018 55.16373 78.08667   42.03120  101.81428
+#> 5    4     u 38.61023 32.26302 45.81042   24.09027   60.66659
+#> 6    5     u 19.31132 16.56744 22.47185   12.57044   29.61742
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
@@ -436,6 +436,74 @@ ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = spec
 # Summary
 
 This vignette specified a Lotka-Volterra model with odebox, fitted it with `odebox_fit()`, checked the sampler with bayesplot, and summarised the fit with `plot()` and `predict()`. The same model definition also runs in deSolve through `odebox_render_desolve()`.
+
+# Appendix: Working with the Stan Code Directly
+
+`odebox_fit()` does three things: it writes the Stan program, builds the data
+list and samples with cmdstanr. Each step is also available on its own, for
+when you want to read or edit the Stan code, run it with other tools, or keep
+the `.stan` file with an analysis.
+
+`odebox_render_stan()` returns the Stan program, which we write to a file.
+`include_predictions = "none"` leaves out the generated quantities, as
+`odebox_fit()` does; `"fitted"` or `"full"` add predictions at the observation
+times or on a daily grid.
+
+
+``` r
+stan_code <- odebox_render_stan(lv_model, rk45_solver, likelihood = lv_likelihood,
+                                include_predictions = "none")
+stan_file <- file.path(tempdir(), "lotka_volterra.stan")
+writeLines(stan_code, stan_file)
+```
+
+`odebox_prepare_data()` builds the matching data list. It needs the same solver,
+as the solver's settings are passed to Stan as data.
+
+
+``` r
+stan_data <- odebox_prepare_data(
+  lv_model, lv_observations,
+  indep_col = "Year",
+  state_mapping = c(u = "Hare", v = "Lynx"),
+  initial_conditions = lv_initial_conditions,
+  solver = rk45_solver,
+  verbose = FALSE
+)
+names(stan_data)
+#>  [1] "N_full"        "ts_full"       "N"             "ts"           
+#>  [5] "obs_idx"       "t0"            "y_init"        "y"            
+#>  [9] "rel_tol"       "abs_tol"       "max_num_steps"
+```
+
+The file and the data then work with cmdstanr directly. With the same settings
+and seed, the result matches `odebox_fit()`:
+
+
+``` r
+stan_model <- cmdstanr::cmdstan_model(stan_file, quiet = TRUE)
+direct_fit <- stan_model$sample(
+  data = stan_data,
+  chains = 4, parallel_chains = 4, iter_warmup = 500, iter_sampling = 500,
+  seed = 123, refresh = 0, show_messages = FALSE, show_exceptions = FALSE
+)
+
+parameters <- c("alpha", "beta", "gamma", "delta")
+data.frame(
+  parameter = parameters,
+  odebox_fit = summary(fit, variables = parameters)$mean,
+  cmdstanr = direct_fit$summary(parameters)$mean
+)
+#>   parameter odebox_fit   cmdstanr
+#> 1     alpha 0.55076713 0.55076713
+#> 2      beta 0.02792273 0.02792273
+#> 3     gamma 0.79496252 0.79496252
+#> 4     delta 0.02394417 0.02394417
+```
+
+The `summary()`, `plot()` and `predict()` methods need an `odebox_fit`, so with
+this route you summarise the draws yourself, e.g. with the posterior and
+bayesplot packages.
 
 # References
 
