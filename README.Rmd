@@ -41,6 +41,7 @@ See the `vignettes/` directory for detailed examples and usage:
 - Lotka-Volterra predator-prey model
 - Wheat phenology with temperature forcing
 - Crop growth with environmental forcing
+- Soybean growth: fitting field plots, compared with nonlinear least squares
 
 ## Citation
 
