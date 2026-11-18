@@ -222,7 +222,7 @@ wheat_likelihood <- odebox_create_likelihood(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 10)",
-      init_error_prior = "normal(50, 20)"  # biomass at emergence (day 1)
+      init_prior = "normal(50, 20)"  # biomass at emergence (day 1)
     )
   )
 )

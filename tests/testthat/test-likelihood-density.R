@@ -30,8 +30,8 @@ r_log_density <- function(p, d, dens_a, dens_b) {
 
 check_density <- function(spec_a, spec_b, dens_a, dens_b, y) {
   lik <- odebox_create_likelihood(list(
-    a = c(spec_a, list(error_prior = "normal(0, 1)", init_error_prior = "normal(5, 2)")),
-    b = c(spec_b, list(error_prior = "normal(0, 1)", init_error_prior = "normal(1, 1)"))
+    a = c(spec_a, list(error_prior = "normal(0, 1)", init_prior = "normal(5, 2)")),
+    b = c(spec_b, list(error_prior = "normal(0, 1)", init_prior = "normal(1, 1)"))
   ))
   solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
   code <- odebox_render_stan(decay_model(), solver, likelihood = lik, include_predictions = "none")

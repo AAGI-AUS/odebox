@@ -379,19 +379,19 @@ wheat_likelihood <- odebox_create_likelihood(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 50)",
-      init_error_prior = "normal(0, 10)"
+      init_prior = "normal(0, 10)"
     ),
     Count = list(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 1)",
-      init_error_prior = "normal(0, 1)"
+      init_prior = "normal(0, 1)"
     ),
     GAI = list(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 0.5)",
-      init_error_prior = "normal(0.01, 0.01)"
+      init_prior = "normal(0.01, 0.01)"
     )
   )
 )

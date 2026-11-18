@@ -7,12 +7,14 @@
 odebox_create_likelihood(states)
 }
 \arguments{
-\item{states}{Named list where each element specifies likelihood for a state variable.
-Each state should have: distribution, link, error_prior
-Optionally: init_distribution, init_link, init_error_prior}
+\item{states}{Named list where each element specifies likelihood for a
+state variable. Each state needs \code{distribution}, \code{link}, \code{error_prior}
+(the prior on \code{sigma}) and \code{init_prior} (the prior on the initial state).
+Optional: \code{init_distribution}, \code{init_link}. \code{init_error_prior}, the
+former name of \code{init_prior}, is accepted with a warning.}
 }
 \value{
-A likelihood object for use with odebox_render_stan()
+A likelihood object for use with \code{\link[=odebox_fit]{odebox_fit()}}
 }
 \description{
 Each state's observations follow one of these observation models, where \code{z}
@@ -29,6 +31,13 @@ is the ODE solution for the state and \code{sigma} its error parameter:
 
 With \code{"log"}, \code{"logit"} or \code{"probit"} links on a normal distribution, the
 observations must be on the transformed scale.
+
+The initial state of each state variable (at \code{t0}) is a parameter with
+prior \code{init_prior}. The observed initial values (the \code{initial_conditions}
+given to \code{\link[=odebox_fit]{odebox_fit()}}) enter the likelihood as observations at \code{t0}, with
+distribution \code{init_distribution} and link \code{init_link} (by default the
+state's own) and the state's \code{sigma}. Initial states are constrained to be
+positive.
 }
 \examples{
 likelihood <- odebox_create_likelihood(
@@ -36,12 +45,14 @@ likelihood <- odebox_create_likelihood(
     u = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)"
+      error_prior = "lognormal(-1, 1)",
+      init_prior = "lognormal(log(30), 1)"
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)"
+      error_prior = "lognormal(-1, 1)",
+      init_prior = "lognormal(log(5), 1)"
     )
   )
 )

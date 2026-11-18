@@ -26,11 +26,20 @@ odebox_supported_links <- list(
 #' With `"log"`, `"logit"` or `"probit"` links on a normal distribution, the
 #' observations must be on the transformed scale.
 #'
-#' @param states Named list where each element specifies likelihood for a state variable.
-#'               Each state should have: distribution, link, error_prior
-#'               Optionally: init_distribution, init_link, init_error_prior
+#' The initial state of each state variable (at `t0`) is a parameter with
+#' prior `init_prior`. The observed initial values (the `initial_conditions`
+#' given to [odebox_fit()]) enter the likelihood as observations at `t0`, with
+#' distribution `init_distribution` and link `init_link` (by default the
+#' state's own) and the state's `sigma`. Initial states are constrained to be
+#' positive.
 #'
-#' @return A likelihood object for use with odebox_render_stan()
+#' @param states Named list where each element specifies likelihood for a
+#'   state variable. Each state needs `distribution`, `link`, `error_prior`
+#'   (the prior on `sigma`) and `init_prior` (the prior on the initial state).
+#'   Optional: `init_distribution`, `init_link`. `init_error_prior`, the
+#'   former name of `init_prior`, is accepted with a warning.
+#'
+#' @return A likelihood object for use with [odebox_fit()]
 #' @export
 #'
 #' @examples
@@ -39,12 +48,14 @@ odebox_supported_links <- list(
 #'     u = list(
 #'       distribution = "lognormal",
 #'       link = "log",
-#'       error_prior = "lognormal(-1, 1)"
+#'       error_prior = "lognormal(-1, 1)",
+#'       init_prior = "lognormal(log(30), 1)"
 #'     ),
 #'     v = list(
 #'       distribution = "lognormal",
 #'       link = "log",
-#'       error_prior = "lognormal(-1, 1)"
+#'       error_prior = "lognormal(-1, 1)",
+#'       init_prior = "lognormal(log(5), 1)"
 #'     )
 #'   )
 #' )
@@ -58,28 +69,32 @@ odebox_create_likelihood <- function(states) {
   }
 
   for (state_name in names(states)) {
-    state_spec <- states[[state_name]]
+    spec <- states[[state_name]]
 
     for (field in c("distribution", "link", "error_prior")) {
-      if (is.null(state_spec[[field]])) {
+      if (is.null(spec[[field]])) {
         stop("State ", state_name, " must specify '", field, "'", call. = FALSE)
       }
     }
 
-    # Initial values use the state's settings unless given
-    if (is.null(state_spec$init_distribution)) {
-      states[[state_name]]$init_distribution <- state_spec$distribution
+    if (!is.null(spec$init_error_prior)) {
+      warning("State ", state_name, ": 'init_error_prior' is now called 'init_prior' ",
+              "(it is the prior on the initial state, not an error)", call. = FALSE)
+      spec$init_prior <- spec$init_prior %||% spec$init_error_prior
+      spec$init_error_prior <- NULL
     }
-    if (is.null(state_spec$init_link)) {
-      states[[state_name]]$init_link <- state_spec$link
-    }
-    if (is.null(state_spec$init_error_prior)) {
-      states[[state_name]]$init_error_prior <- state_spec$error_prior
+    if (is.null(spec$init_prior)) {
+      stop("State ", state_name, " must specify 'init_prior', the prior on its initial state",
+           call. = FALSE)
     }
 
-    odebox_check_observation_model(state_spec$distribution, state_spec$link, state_name)
-    odebox_check_observation_model(states[[state_name]]$init_distribution,
-                                   states[[state_name]]$init_link, state_name, "initial ")
+    # Initial values use the state's settings unless given
+    spec$init_distribution <- spec$init_distribution %||% spec$distribution
+    spec$init_link <- spec$init_link %||% spec$link
+
+    odebox_check_observation_model(spec$distribution, spec$link, state_name)
+    odebox_check_observation_model(spec$init_distribution, spec$init_link, state_name, "initial ")
+    states[[state_name]] <- spec
   }
 
   likelihood <- list(

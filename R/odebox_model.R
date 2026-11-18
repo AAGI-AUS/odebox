@@ -518,7 +518,7 @@ generate_state_likelihood_code <- function(likelihood, model) {
     sigma <- paste0("sigma[", k, "]")
     init_lines <- c(
       init_lines,
-      paste0("  z_init[", k, "] ~ ", spec$init_error_prior, ";"),
+      paste0("  z_init[", k, "] ~ ", spec$init_prior, ";"),
       paste0("  ", odebox_lik_statement(paste0("y_init[", k, "]"), paste0("z_init[", k, "]"),
                                         spec$init_distribution, spec$init_link, sigma))
     )

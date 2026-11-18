@@ -30,8 +30,10 @@ test_that("generated code passes the Stan syntax check for every solver and mode
 test_that("gamma and transformed-normal likelihoods pass the syntax check", {
   skip_if_no_cmdstan()
   lik <- odebox_create_likelihood(list(
-    u = list(distribution = "gamma", link = "identity", error_prior = "normal(0, 0.5)"),
-    v = list(distribution = "normal", link = "log", error_prior = "normal(0, 1)")
+    u = list(distribution = "gamma", link = "identity", error_prior = "normal(0, 0.5)",
+             init_prior = "normal(30, 10)"),
+    v = list(distribution = "normal", link = "log", error_prior = "normal(0, 1)",
+             init_prior = "normal(5, 2)")
   ))
   for (mode in c("fitted", "full")) {
     expect_valid_stan(odebox_render_stan(lv_model(), odebox_ode_rk45(), likelihood = lik,
@@ -43,7 +45,8 @@ test_that("gamma and transformed-normal likelihoods pass the syntax check", {
 stan_solve <- function(model, solver, stan_data, params, z_init) {
   state_names <- vapply(model$state, function(s) s$name, character(1))
   lik <- odebox_create_likelihood(stats::setNames(
-    rep(list(list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)")),
+    rep(list(list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)",
+                  init_prior = "normal(0, 10)")),
         length(state_names)),
     state_names
   ))

@@ -66,9 +66,9 @@
         sigma[2] ~ lognormal(-1, 1);
       
         // Initial condition priors and likelihood
-        z_init[1] ~ lognormal(-1, 1);
+        z_init[1] ~ lognormal(log(30), 1);
         y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
-        z_init[2] ~ lognormal(-1, 1);
+        z_init[2] ~ lognormal(log(5), 1);
         y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
       
         // Observation likelihood
@@ -170,9 +170,9 @@
         sigma[2] ~ lognormal(-1, 1);
       
         // Initial condition priors and likelihood
-        z_init[1] ~ lognormal(-1, 1);
+        z_init[1] ~ lognormal(log(30), 1);
         y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
-        z_init[2] ~ lognormal(-1, 1);
+        z_init[2] ~ lognormal(log(5), 1);
         y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
       
         // Observation likelihood
@@ -314,7 +314,7 @@
         sigma[1] ~ normal(0, 10);
       
         // Initial condition priors and likelihood
-        z_init[1] ~ normal(0, 10);
+        z_init[1] ~ normal(5, 5);
         y_init[1] ~ normal(z_init[1], sigma[1]);
       
         // Observation likelihood
@@ -431,7 +431,7 @@
         y_init[1] ~ normal(z_init[1], sigma[1]);
         z_init[2] ~ normal(0, 1);
         y_init[2] ~ normal(z_init[2], sigma[2]);
-        z_init[3] ~ normal(0, 50);
+        z_init[3] ~ normal(0, 10);
         y_init[3] ~ normal(z_init[3], sigma[3]);
       
         // Observation likelihood

@@ -24,7 +24,7 @@ lv_fit <- local({
 
       state_lik <- list(distribution = "lognormal", link = "log",
                         error_prior = "lognormal(-1, 1)",
-                        init_error_prior = "lognormal(log(10), 1)")
+                        init_prior = "lognormal(log(10), 1)")
       lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
       fit <<- odebox_fit(lv_model(), lik, odebox_ode_rk45(), data = pelts, time = "year",
                          initial_conditions = init, state_mapping = c(u = "hare", v = "lynx"),
@@ -115,7 +115,7 @@ test_that("predict() uses new forcing data", {
 
   lik <- odebox_create_likelihood(list(
     B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)",
-             init_error_prior = "normal(1, 1)")
+             init_prior = "normal(1, 1)")
   ))
   fit <- odebox_fit(rue_model(), lik, odebox_ode_euler(0.5), data = biomass, time = "day",
                     initial_conditions = c(B = 1), forcing = weather, verbose = FALSE,

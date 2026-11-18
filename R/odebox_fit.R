@@ -58,7 +58,7 @@
 #'   )
 #' )
 #' state_lik <- list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)",
-#'                   init_error_prior = "lognormal(log(10), 1)")
+#'                   init_prior = "lognormal(log(10), 1)")
 #' lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
 #'
 #' fit <- odebox_fit(lv, lik, odebox_ode_rk45(), data = pelts, time = "year",

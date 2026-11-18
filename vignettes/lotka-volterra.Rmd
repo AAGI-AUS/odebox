@@ -162,13 +162,13 @@ lv_likelihood <- odebox_create_likelihood(
       distribution = "lognormal",
       link = "log",
       error_prior = "lognormal(-1, 1)",      # Observation error
-      init_error_prior = "lognormal(log(10), 1)"  # Initial value
+      init_prior = "lognormal(log(10), 1)"  # Initial value
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
       error_prior = "lognormal(-1, 1)",      # Observation error
-      init_error_prior = "lognormal(log(10), 1)"  # Initial value
+      init_prior = "lognormal(log(10), 1)"  # Initial value
     )
   )
 )

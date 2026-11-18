@@ -19,8 +19,10 @@ lv_model <- function() {
 
 lv_likelihood <- function() {
   odebox_create_likelihood(states = list(
-    u = list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)"),
-    v = list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)")
+    u = list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)",
+             init_prior = "lognormal(log(30), 1)"),
+    v = list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)",
+             init_prior = "lognormal(log(5), 1)")
   ))
 }
 
@@ -42,7 +44,8 @@ rue_model <- function() {
 
 rue_likelihood <- function() {
   odebox_create_likelihood(states = list(
-    B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 10)")
+    B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 10)",
+             init_prior = "normal(5, 5)")
   ))
 }
 
@@ -68,9 +71,12 @@ dep_model <- function() {
 
 dep_likelihood <- function(order = c("C", "L", "TT")) {
   spec <- list(
-    C = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)"),
-    L = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)"),
-    TT = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)")
+    C = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)",
+             init_prior = "normal(0, 1)"),
+    L = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)",
+             init_prior = "normal(0, 1)"),
+    TT = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)",
+              init_prior = "normal(0, 10)")
   )
   odebox_create_likelihood(states = spec[order])
 }
