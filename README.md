@@ -10,8 +10,8 @@
 Active](https://img.shields.io/badge/project%20status-active-brightgreen.svg)](https://www.repostatus.org/#active)
 <!-- badges: end -->
 
-A toolbox for building and fitting ordinary differential equation (ODE)
-models in Stan.
+> A toolbox for building and fitting ordinary differential equation
+> (ODE) models in Stan.
 
 Process-based models of crop growth, phenology and ecological dynamics
 are often written as ODEs driven by weather or other inputs. With odebox
@@ -59,10 +59,10 @@ To cite odebox, use `citation("odebox")`.
 
 As odebox acts as an interface to Stan, please additionally cite:
 
-Carpenter B., Gelman A., Hoffman M. D., Lee D., Goodrich B., Betancourt
-M., Brubaker M., Guo J., Li P., and Riddell A. (2017). Stan: A
-probabilistic programming language. *Journal of Statistical Software*,
-76(1). <https://doi.org/10.18637/jss.v076.i01>
+> Carpenter B., Gelman A., Hoffman M. D., Lee D., Goodrich B.,
+> Betancourt M., Brubaker M., Guo J., Li P., and Riddell A. (2017).
+> Stan: A probabilistic programming language. *Journal of Statistical
+> Software*, 76(1). <https://doi.org/10.18637/jss.v076.i01>
 
 ## License
 
