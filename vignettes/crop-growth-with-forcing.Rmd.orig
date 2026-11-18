@@ -1,8 +1,8 @@
 ---
-title: "Crop Growth: Adding Weather Forcing"
+title: "Crop growth: adding weather forcing"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Crop Growth: Adding Weather Forcing}
+  %\VignetteIndexEntry{Crop growth: adding weather forcing}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -25,7 +25,7 @@ knitr::opts_chunk$set(
 
 This vignette demonstrates how to specify and fit a crop growth model with time-varying environmental forcing using odebox and Stan. The workflow covers model specification, data simulation, fitting, and visualization.
 
-## Model Description
+## Model description
 
 The model is based on radiation use efficiency (RUE) and incorporates daily solar radiation as a forcing variable. The crop biomass dynamics are described by:
 
@@ -44,7 +44,7 @@ Where:
 
 The model represents biomass growth driven by photosynthesis (proportional to intercepted radiation) minus losses due to respiration and senescence. The light interception follows Beer's law, making the growth rate non-linear in biomass through the LAI feedback.
 
-# Load Required Packages
+# Load required packages
 
 ```{r setup}
 library(ggplot2)
@@ -56,7 +56,7 @@ library(posterior)
 library(odebox)
 ```
 
-# Simulate Synthetic Data
+# Simulate synthetic data
 
 ```{r generate-data}
 set.seed(42)
@@ -110,13 +110,13 @@ full_data_daily <- dplyr::left_join(radiation_data, wheat_full, by = "day")
 obs_data <- dplyr::left_join(radiation_data[radiation_data$day %in% obs_days, ], wheat_data, by = "day")
 ```
 
-# Visualize Data
+# Visualise the data
 
 ```{r plot-synthetic-data, fig.height=6, out.width="100%", fig.cap="Simulated season: biomass (points; dashed, the true curve) rises while radiation is high and declines after day 110 as radiation falls and senescence takes over."}
 radiation_plot <- ggplot2::ggplot(full_data_daily, ggplot2::aes(x = day, y = radiation)) +
   ggplot2::geom_line(color = "orange", linewidth = 0.7) +
   ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), color = "darkorange", size = 1.5) +
-  ggplot2::labs(title = "Daily Solar Radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)") +
+  ggplot2::labs(title = "Daily solar radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)") +
   ggplot2::theme_minimal()
 
 biomass_plot <- ggplot2::ggplot() +
@@ -124,15 +124,15 @@ biomass_plot <- ggplot2::ggplot() +
             color = "forestgreen", alpha = 0.5, linetype = "dashed") +
   ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = biomass), color = "darkgreen", size = 2) +
   ggplot2::geom_line(data = obs_data, ggplot2::aes(x = day, y = biomass), color = "darkgreen") +
-  ggplot2::labs(title = "Wheat Biomass Accumulation", x = "Day after sowing", y = "Above-ground biomass (g/m²)") +
+  ggplot2::labs(title = "Wheat biomass", x = "Day after sowing", y = "Above-ground biomass (g/m²)") +
   ggplot2::theme_minimal()
 
 radiation_plot / biomass_plot
 ```
 
-# Model Specification
+# Model specification
 
-## Define Forcing Variable
+## Define the forcing variable
 
 ```{r define-forcing}
 radiation_forcing <- odebox_create_forcing(
@@ -142,7 +142,7 @@ radiation_forcing <- odebox_create_forcing(
 )
 ```
 
-## Define State Variable
+## Define the state variable
 
 ```{r define-wheat-state}
 # Biomass state variable with radiation as forcing
@@ -157,7 +157,7 @@ biomass_state <- odebox_create_state(
 wheat_states <- list(biomass_state)
 ```
 
-## Specify Model Parameters
+## Specify the parameters
 
 ```{r define-wheat-parameters}
 # Model parameters with priors and constraints
@@ -196,7 +196,7 @@ r_param <- odebox_create_parameter(
 wheat_params <- list(RUE_param, k_param, SLA_param, r_param)
 ```
 
-## Assemble Model Object with Forcing
+## Assemble the model with forcing
 
 ```{r create-wheat-model}
 wheat_model <- odebox_create_model(
@@ -207,7 +207,7 @@ wheat_model <- odebox_create_model(
 )
 ```
 
-## Create Solver and Specify Likelihood
+## Choose a solver and specify the likelihood
 
 The data were simulated with daily steps, so we fit with a fixed-step Euler
 solver and a one-day step. The step size is passed to Stan as data, so trying a
@@ -229,7 +229,7 @@ wheat_likelihood <- odebox_create_likelihood(
 )
 ```
 
-# Fit the Model
+# Fit the model
 
 Biomass at emergence (day 1, the start of the simulation) is the initial
 condition, so `t0 = 1` and the weekly measurements from day 7 are the
@@ -277,7 +277,7 @@ plot(wheat_fit, interval = 0.95) +
                 subtitle = "Dashed: true biomass used to simulate the data")
 ```
 
-## Predicting with New Weather
+## Predicting with new weather
 
 Because the forcing is data, the fitted model can predict biomass under other
 weather without refitting. Here, a season with 30% less radiation:

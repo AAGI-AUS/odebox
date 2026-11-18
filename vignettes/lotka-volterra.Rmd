@@ -1,8 +1,8 @@
 ---
-title: "Lotka-Volterra: A First ODE Model"
+title: "Lotka-Volterra: a first ODE model"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Lotka-Volterra: A First ODE Model}
+  %\VignetteIndexEntry{Lotka-Volterra: a first ODE model}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -29,7 +29,7 @@ Where:
 
 Reference data: Howard (2009), as used in the Stan case study [Predator-Prey Population Dynamics](https://mc-stan.org/learn-stan/case-studies/lotka-volterra-predator-prey.html).
 
-# Load Required Packages
+# Load required packages
 
 
 ``` r
@@ -51,9 +51,9 @@ library(odebox)
 lynx_hare_data <- read.csv("https://raw.githubusercontent.com/stan-dev/example-models/master/knitr/lotka-volterra/hudson-bay-lynx-hare.csv", skip = 2)
 ```
 
-# Model Specification
+# Model specification
 
-## Define State Variables
+## Define the state variables
 
 
 ``` r
@@ -77,7 +77,7 @@ predator_state <- odebox_create_state(
 lv_states <- list(prey_state, predator_state)
 ```
 
-## Specify Model Parameters
+## Specify the parameters
 
 
 ``` r
@@ -118,7 +118,7 @@ delta_param <- odebox_create_parameter(
 lv_params <- list(alpha_param, beta_param, gamma_param, delta_param)
 ```
 
-## Assemble Model Object
+## Assemble the model
 
 
 ``` r
@@ -130,7 +130,7 @@ lv_model <- odebox_create_model(
 )
 ```
 
-## Select ODE Solver
+## Choose an ODE solver
 
 
 ``` r
@@ -147,7 +147,7 @@ rk45_solver <- odebox_ode_rk45(rel_tol = 1e-6, abs_tol = 1e-8, max_num_steps = 1
 The tolerances are passed to Stan as data, so changing them later does not
 recompile the model.
 
-## Specify Likelihood
+## Specify the likelihood
 
 
 ``` r
@@ -170,7 +170,7 @@ lv_likelihood <- odebox_create_likelihood(
 )
 ```
 
-# Fit the Model
+# Fit the model
 
 The data start in 1900. We count time in years since 1900, so the 1900 pelts
 are the initial conditions (at `t0 = 0`) and the later years are the
@@ -393,7 +393,7 @@ odebox_stancode(fit)
 #> }
 ```
 
-# Generate deSolve-Compatible Function
+# Generate a deSolve function
 
 
 ``` r
@@ -419,7 +419,7 @@ lv_out_long <- tidyr::pivot_longer(lv_out_df, cols = c("u", "v"), names_to = "sp
 
 ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = species)) +
   ggplot2::geom_line(linewidth = 1) +
-  ggplot2::labs(title = "Lotka-Volterra Model (deSolve Solution)",
+  ggplot2::labs(title = "Lotka-Volterra model solved with deSolve",
        x = "Time",
        y = "Population",
        color = "Species") +
@@ -437,7 +437,7 @@ ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = spec
 
 This vignette specified a Lotka-Volterra model with odebox, fitted it with `odebox_fit()`, checked the sampler with bayesplot, and summarised the fit with `plot()` and `predict()`. The same model definition also runs in deSolve through `odebox_render_desolve()`.
 
-# Appendix: Working with the Stan Code Directly
+# Appendix: working with the Stan code directly
 
 `odebox_fit()` does three things: it writes the Stan program, builds the data
 list and samples with cmdstanr. Each step is also available on its own, for

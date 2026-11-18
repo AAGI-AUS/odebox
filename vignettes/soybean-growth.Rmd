@@ -1,8 +1,8 @@
 ---
-title: "Soybean Growth: Fitting Many Plots"
+title: "Soybean growth: fitting many plots"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Soybean Growth: Fitting Many Plots}
+  %\VignetteIndexEntry{Soybean growth: fitting many plots}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -28,7 +28,7 @@ library(nlme)
 library(odebox)
 ```
 
-# The Data
+# The data
 
 The data are in the `Soybean` dataset of the nlme package. `Variety` is the
 genotype (`F` for Forrest, a commercial variety, and `P` for a plant
@@ -76,7 +76,7 @@ ggplot(soy88, aes(Time, weight, group = Plot, colour = Variety)) +
 The curves are S-shaped: slow growth at first, a rapid phase, then a plateau.
 Some plots have levelled off by the last sample; others are still growing.
 
-# The Growth Model
+# The growth model
 
 Logistic growth is the classic model for an S-shaped curve. As an ODE, it says
 that the leaf weight $W$ grows in proportion to its current value, and that
@@ -166,7 +166,7 @@ soy_likelihood <- odebox_create_likelihood(list(
 ))
 ```
 
-# Fitting One Plot
+# Fitting one plot
 
 `odebox_fit()` takes the model, the likelihood and an ODE solver, plus the
 data. Here we fit plot `1988F1`. Its first sample, on day 14, gives the initial
@@ -238,7 +238,7 @@ predict(fit, times = c(77, 84, 91))
 #> 3   91     W 17.31385 14.26645 21.35350   12.30750   24.30617
 ```
 
-# Fitting Every Plot
+# Fitting every plot
 
 The same model fits each of the 16 plots of 1988, one at a time. The Stan
 program is compiled once and reused, so each fit takes a few seconds.
@@ -297,7 +297,7 @@ in plots whose plateau the data do not show clearly, such as `1988F5`, which
 has only eight samples: there the prior on $K$ keeps the estimate within
 plausible values, and the wide interval says how little the data tell.
 
-# Comparison with Nonlinear Least Squares
+# Comparison with nonlinear least squares
 
 The usual alternative fits the logistic curve to each plot by nonlinear least
 squares, with `nlsList()` and the self-starting `SSlogis()` model of the nlme
@@ -355,7 +355,7 @@ weigh the data differently: least squares assumes a constant error in grams, so
 the large late weights dominate, whereas the lognormal likelihood treats errors
 as proportions.
 
-# Next: Fitting Plots Together
+# Next: fitting plots together
 
 Fitting plots one at a time ignores what they have in common: plots of the same
 genotype in the same season should have similar capacities. A model that fits
