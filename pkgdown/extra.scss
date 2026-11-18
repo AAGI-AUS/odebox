@@ -214,3 +214,11 @@ figcaption {
   color: var(--bs-secondary-color);
   margin: 0.4rem 0 0;
 }
+
+// ── Display equations ───────────────────────────────────────────────────────
+// Space between the rows of multi-line equations (aligned blocks); MathML in
+// the browser ignores LaTeX's \\[6pt] row spacing.
+math[display="block"] mtd {
+  padding-top: 0.3em;
+  padding-bottom: 0.3em;
+}

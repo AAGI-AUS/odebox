@@ -29,9 +29,13 @@ This vignette demonstrates how to specify and fit a crop growth model with time-
 
 The model is based on radiation use efficiency (RUE) and incorporates daily solar radiation as a forcing variable. The crop biomass dynamics are described by:
 
-$$\frac{dB}{dt} = \mathrm{RUE} \cdot f_{\mathrm{int}} \cdot R(t) - r \cdot B,
-\qquad f_{\mathrm{int}} = 1 - e^{-\kappa \cdot \mathrm{LAI}},
-\qquad \mathrm{LAI} = \mathrm{SLA} \cdot B$$
+$$
+\begin{aligned}
+\dfrac{dB}{dt} &= \mathrm{RUE} \cdot f_{\mathrm{int}} \cdot R(t) - r \cdot B \\[6pt]
+f_{\mathrm{int}} &= 1 - e^{-\kappa \cdot \mathrm{LAI}} \\[6pt]
+\mathrm{LAI} &= \mathrm{LAR} \cdot B
+\end{aligned}
+$$
 
 so the leaf area index, and with it the light intercepted, grows with the
 biomass itself.
@@ -42,12 +46,14 @@ Where:
 - $\mathrm{RUE}$ = radiation use efficiency (g/MJ)
 - $f_{\mathrm{int}}$ = fraction of intercepted radiation = $1 - e^{-\kappa \cdot \mathrm{LAI}}$
 - $\kappa$ = light extinction coefficient (dimensionless)
-- $\mathrm{LAI}$ = leaf area index = $\mathrm{SLA} \cdot B$ (m²/m²)
-- $\mathrm{SLA}$ = specific leaf area (m²/g)
+- $\mathrm{LAI}$ = leaf area index = $\mathrm{LAR} \cdot B$ (m²/m²)
+- $\mathrm{LAR}$ = leaf area ratio, the leaf area per unit of shoot biomass (m²/g)
 - $R(t)$ = daily solar radiation forcing (MJ/m²/day)
 - $r$ = respiration/senescence rate (1/day)
 
 The model represents biomass growth driven by photosynthesis (proportional to intercepted radiation) minus losses due to respiration and senescence. The light interception follows Beer's law, making the growth rate non-linear in biomass through the LAI feedback.
+
+The extinction coefficient and the leaf area ratio enter the model only through their product $\kappa \cdot \mathrm{LAR}$, so the data cannot separate them. We fix LAR and estimate $\kappa$. In wheat, LAR falls through the season as stems and ears add weight, from about 1.7 to 0.25 ha/t (0.017 to 0.0025 m²/g). We use a mid-season value of 0.008 m²/g (0.8 ha/t); a constant LAR is a simplification of this decline.
 
 # Load required packages
 
@@ -86,14 +92,14 @@ radiation_data <- generate_radiation(days_full)
 
 # Generate synthetic biomass observations using RUE model
 simulate_wheat_growth <- function(radiation_data, obs_days) {
-  true_params <- list(RUE = 1.4, k = 0.5, SLA = 0.022, r = 0.015)
+  true_params <- list(RUE = 1.4, k = 0.5, LAR = 0.008, r = 0.015)
   B_full <- numeric(N_full)
   B_full[1] <- 50
   dt <- 1
   for (i in 2:N_full) {
     R_curr <- radiation_data$radiation[i-1]
     B_prev <- B_full[i-1]
-    LAI <- true_params$SLA * B_prev
+    LAI <- true_params$LAR * B_prev
     f_int <- 1 - exp(-true_params$k * LAI)
     R_int <- f_int * R_curr
     dB_dt <- true_params$RUE * R_int - true_params$r * B_prev
@@ -155,7 +161,8 @@ biomass_state <- odebox_create_state(
   name = "B",
   definition = "Above-ground wheat biomass",
   units = "g/m²",
-  equation = ~ RUE * (1 - exp(-kappa * SLA * B)) * radiation - r * B
+  # LAR is fixed at 0.008 m²/g (see the model description)
+  equation = ~ RUE * (1 - exp(-kappa * 0.008 * B)) * radiation - r * B
 )
 
 # Combine states (single state)
@@ -182,14 +189,6 @@ k_param <- odebox_create_parameter(
   constraints = "<lower=0.2, upper=1.0>"
 )
 
-SLA_param <- odebox_create_parameter(
-  name = "SLA", 
-  definition = "Specific leaf area",
-  units = "m²/g",
-  prior = "normal(0.022, 0.005)",
-  constraints = "<lower=0.01, upper=0.04>"
-)
-
 r_param <- odebox_create_parameter(
   name = "r",
   definition = "Respiration/senescence rate",
@@ -198,7 +197,7 @@ r_param <- odebox_create_parameter(
   constraints = "<lower=0.005, upper=0.04>"
 )
 
-wheat_params <- list(RUE_param, k_param, SLA_param, r_param)
+wheat_params <- list(RUE_param, k_param, r_param)
 ```
 
 ## Assemble the model with forcing
@@ -266,7 +265,7 @@ wheat_fit
 ## Diagnostics
 
 ```{r diagnostics, out.width="100%", fig.cap="Trace plots: the four chains overlap with no trends, so the sampler has converged for every parameter."}
-mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "SLA", "r", "sigma[1]"))
+mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "r", "sigma[1]"))
 ```
 
 ## Predictions
@@ -287,7 +286,7 @@ plot(wheat_fit, interval = 0.95) +
 Because the forcing is data, the fitted model can predict biomass under other
 weather without refitting. Here, a season with 30% less radiation:
 
-```{r new-weather, out.width="100%", fig.cap="With 30% less radiation, predicted peak biomass falls by about a third, from about 1450 to 1000 g/m², with no refit."}
+```{r new-weather, out.width="100%", fig.cap="With 30% less radiation, predicted peak biomass falls by nearly 40%, from about 1270 to 780 g/m²: less light means less leaf area to intercept it. No refit is needed."}
 dull_season <- radiation_data %>%
   dplyr::mutate(radiation = 0.7 * radiation)
 
