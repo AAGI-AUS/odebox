@@ -1,4 +1,107 @@
 url: https://jafernandez01.github.io/odebox/
+
 template:
   bootstrap: 5
+  light-switch: true
+  theme: monochrome-light
+  theme-dark: monochrome-dark
+  bslib:
+    base_font:    { google: "Source Sans 3" }
+    heading_font: { google: "Source Sans 3" }
+    code_font:    { google: "Source Code Pro" }
+    primary: "#2563eb"
+    bg: "#ffffff"
+    fg: "#1c1e21"
+    navbar-light-bg: "#ffffff"
+    navbar-dark-bg: "#1e1e2e"
+    pkgdown-nav-height: 52px
+    font-size-base: "1.0rem"
+    line-height-base: 1.65
+    headings-font-weight: 700
+    code-color: "#be185d"
+    link-color: "#2563eb"
+    link-decoration: "none"
+    border-radius: "0.375rem"
 
+navbar:
+  structure:
+    left:  [reference, articles, news]
+    right: [search, github, lightswitch]
+  components:
+    articles:
+      text: Articles
+      menu:
+        - text: "Soybean growth: fitting field plots"
+          href: articles/soybean-growth.html
+        - text: "Lotka-Volterra predator-prey model"
+          href: articles/lotka-volterra.html
+        - text: "Crop growth with weather forcing"
+          href: articles/crop-growth-with-forcing.html
+        - text: "Wheat phenology with temperature forcing"
+          href: articles/wheat-phenology-modelling.html
+
+home:
+  title: "odebox: a toolbox for building and fitting ODE models in Stan"
+
+articles:
+  - title: Vignettes
+    contents:
+      - soybean-growth
+      - lotka-volterra
+      - crop-growth-with-forcing
+      - wheat-phenology-modelling
+
+reference:
+  - title: Build a model
+    desc: Declare the states, parameters, forcing variables and custom functions,
+      combine them into a model, and describe how each state is observed.
+    contents:
+      - odebox_create_state
+      - odebox_create_parameter
+      - odebox_create_forcing
+      - odebox_create_function
+      - odebox_create_model
+      - odebox_create_likelihood
+      - print.odebox_forcing
+
+  - title: Choose an ODE solver
+    desc: Stan's adaptive solvers and a fixed-step Euler solver.
+    contents:
+      - odebox_ode_rk45
+      - odebox_ode_bdf
+      - odebox_ode_adams
+      - odebox_ode_ckrk
+      - odebox_ode_euler
+
+  - title: Fit a model
+    desc: Generate, compile and sample the Stan program in one call.
+    contents:
+      - odebox_fit
+
+  - title: Work with a fit
+    desc: Methods for the `odebox_fit` object returned by `odebox_fit()`.
+    contents:
+      - summary.odebox_fit
+      - plot.odebox_fit
+      - predict.odebox_fit
+      - as_draws.odebox_fit
+      - odebox_stancode
+
+  - title: Stan code and data
+    desc: The steps of `odebox_fit()` on their own, to read, edit or run the Stan
+      program with other tools.
+    contents:
+      - odebox_render_stan
+      - odebox_prepare_data
+      - odebox_prepare_forcing
+
+  - title: Simulate with deSolve
+    contents:
+      - odebox_render_desolve
+
+  - title: Solver classes
+    desc: R6 classes behind the solver functions; most users do not need these.
+    contents:
+      - odeboxOdeSolver
+      - odeboxStanSolver
+      - odeboxSimpleDtSolver

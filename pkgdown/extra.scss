@@ -1,0 +1,201 @@
+// ============================================================================
+// odebox pkgdown site: the same visual identity as the tCFA site, ported from
+// the "nota" Quarto extension (_extensions/nota/brand.scss, brand-dark.scss,
+// minimal-dark.theme).
+//
+// pkgdown treats this file as a *rules* layer (bslib::bs_add_rules), so Sass
+// `$variable` defaults do not belong here: palette/typography defaults live in
+// the `template.bslib` block of _pkgdown.yml. This file carries the structural
+// rules and the light/dark surface overrides that Bootstrap variables cannot
+// express on their own.
+// ============================================================================
+
+// ── Dark palette ────────────────────────────────────────────────────────────
+// Bootstrap 5.3 colour modes: override the CSS custom properties rather than
+// hard-setting element colours, so the whole cascade (navbar, cards, borders,
+// tables) follows. Ported from brand-dark.scss ("Markua dark").
+[data-bs-theme="dark"] {
+  --bs-body-bg:            #15151e;
+  --bs-body-color:         #e8e8f0;
+  --bs-emphasis-color:     #f4f4f8;
+  --bs-secondary-bg:       #1e1e2e;
+  --bs-secondary-color:    #9ca3af;
+  --bs-tertiary-bg:        #2a2a3e;
+  --bs-tertiary-color:     #9ca3af;
+  --bs-border-color:       #2e2e42;
+  --bs-border-color-translucent: #2e2e42;
+  --bs-link-color:         #818cf8;
+  --bs-link-hover-color:   #a5b4fc;
+  --bs-link-color-rgb:       129, 140, 248;
+  --bs-link-hover-color-rgb: 165, 180, 252;
+  --bs-code-color:         #f472b6;
+  --bs-heading-color:      #e8e8f0;
+}
+
+// ── Typography ──────────────────────────────────────────────────────────────
+// nota renders with subpixel-AA off, which lightens every weight noticeably on
+// macOS/Chrome and is the main reason its text reads lighter than stock pkgdown.
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, h4, h5, h6 { letter-spacing: -0.01em; }
+
+// nota gives h2 a rule underneath it
+main h2 {
+  border-bottom: 2px solid var(--bs-border-color);
+  padding-bottom: 0.3rem;
+  margin-top: 2.5rem;
+}
+
+// ── Inline code ─────────────────────────────────────────────────────────────
+// Small tinted pill, magenta / pink. Kept at a regular weight — Source Code Pro
+// at 600 reads too heavy next to the body text and hurts legibility.
+code {
+  font-weight: 400;
+  font-size: 0.875em;
+}
+p code, li code, td code, .table code {
+  background-color: rgba(190, 24, 93, 0.09);
+  border-radius: 4px;
+  padding: 0.1em 0.36em;
+}
+[data-bs-theme="dark"] p code,
+[data-bs-theme="dark"] li code,
+[data-bs-theme="dark"] td code,
+[data-bs-theme="dark"] .table code {
+  background-color: #2a2a3e;
+}
+// keep code inside headings / links unstyled
+h1 code, h2 code, h3 code, h4 code, a code, pre code {
+  background-color: transparent;
+  font-weight: inherit;
+  padding: 0;
+}
+
+// ── Code blocks — dark container in BOTH light and dark mode ─────────────────
+// nota's signature choice: source blocks always use the minimal-dark palette
+// (grey #f0f2f5 on #1e2535, only keyword-ish tokens in red #e06c75).
+div.sourceCode {
+  background-color: #1e2535;
+  border: none;
+  border-radius: 8px;
+  margin: 1.4rem 0;
+}
+div.sourceCode pre,
+pre.sourceCode {
+  background-color: #1e2535;
+  color: #f0f2f5;
+  border: none;
+  border-radius: 8px;
+  padding: 1rem 1.15rem;
+  font-weight: 400;
+}
+pre .sourceCode,
+div.sourceCode code,
+div.sourceCode pre code { color: #f0f2f5; font-weight: 400; }
+
+// Syntax tokens. pkgdown compiles the `theme` / `theme-dark` highlight rules as
+// `pre code span.xx { color: #000 / #fff }`; prefixing `div.sourceCode` here
+// outranks them in both colour modes. Palette: restrained, tuned to the nota
+// navy container — coral keywords (nota's accent), periwinkle functions, sage
+// strings, sand numerals; identifiers near-white, operators recede.
+div.sourceCode pre code {
+  span    { color: #f0f2f5; }                                  // line wrappers / identifiers
+  span.va { color: #f0f2f5; }                                  // variables
+
+  span.co, span.do, span.an, span.cv, span.cm {
+    color: #6b7889; font-style: italic;                        // comments / docs
+  }
+  span.kw, span.cf, span.im, span.pp, span.al, span.er, span.wa {
+    color: #e06c75;                                            // keywords / control flow / import
+  }
+  span.fu, span.dt, span.bu {
+    color: #83abec;                                            // function & builtin calls, types
+  }
+  span.st, span.sc, span.ss, span.vs, span.ch {
+    color: #8fc3a4;                                            // strings
+  }
+  span.fl, span.dv, span.bn, span.cn {
+    color: #d8a978;                                            // numbers, TRUE / FALSE / NULL / NA
+  }
+  span.op { color: #8a94a6; }                                  // operators & assignment — quiet
+
+  a { color: inherit; text-decoration: none; }                 // autolinked symbols keep the token colour
+}
+
+// line-number gutter
+pre.numberSource code > span > a:first-child::before,
+.sourceCode .line-number { color: #8892a4; border-right: 1px solid #2e3a50; }
+
+// ── Example / console output — light in light mode, dark surface in dark ─────
+// (nota styles div.cell-output separately from source blocks.)
+.section pre:not(.sourceCode),
+pre.r-output,
+div.output pre {
+  background-color: #f4f4f5;
+  color: #2d2d2d;
+  border: 1px solid #e4e4e7;
+  border-left: 3px solid #c4b5fd;
+  border-radius: 6px;
+  padding: 0.8rem 1rem;
+  font-size: 0.85rem;
+}
+[data-bs-theme="dark"] .section pre:not(.sourceCode),
+[data-bs-theme="dark"] pre.r-output,
+[data-bs-theme="dark"] div.output pre {
+  background-color: #1e2535;
+  color: #d0d4e0;
+  border-color: #2e2e42;
+  border-left-color: #3e3e56;
+}
+
+// ── Navbar ──────────────────────────────────────────────────────────────────
+.navbar {
+  border-bottom: 1px solid var(--bs-border-color);
+  box-shadow: none;
+}
+
+// Open the "Articles" (and any) navbar dropdown on hover, desktop only, so the
+// vignette list is reachable without a click-through to an index page. The
+// Bootstrap click behaviour still works (touch / keyboard).
+@media (min-width: 992px) {
+  .navbar .nav-item.dropdown:hover > .dropdown-menu { display: block; margin-top: 0; }
+  .navbar .nav-item.dropdown > .nav-link { cursor: pointer; }
+}
+
+// ── Right-hand table of contents ────────────────────────────────────────────
+// mirrors nota's #quarto-margin-sidebar: quiet links, accent bar on the active.
+#toc .nav > li > a,
+#toc a.nav-link {
+  color: var(--bs-secondary-color);
+  border-left: 2px solid transparent;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.86rem;
+}
+#toc .nav > li > a:hover,
+#toc a.nav-link:hover { color: var(--bs-body-color); }
+#toc .nav > .active > a,
+#toc a.nav-link.active {
+  color: var(--bs-body-color);
+  border-left-color: var(--bs-body-color);
+  font-weight: 700;
+}
+
+// ── Tables ──────────────────────────────────────────────────────────────────
+main table th {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
+}
+
+// ── Blockquote ──────────────────────────────────────────────────────────────
+blockquote {
+  border-left: 4px solid var(--bs-border-color);
+  background-color: var(--bs-secondary-bg);
+  padding: 0.6rem 1.1rem;
+  border-radius: 0 6px 6px 0;
+  font-style: italic;
+  color: var(--bs-secondary-color);
+}
