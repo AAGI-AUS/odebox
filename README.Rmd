@@ -51,12 +51,13 @@ remotes::install_github("jafernandez01/odebox")
 
 ## Getting started
 
-The vignettes walk through complete examples:
+The vignettes walk through complete examples, each adding one step to the
+previous one:
 
-- Soybean growth: fitting field plots
-- Lotka-Volterra predator-prey model
-- Crop growth with weather forcing
-- Wheat phenology with temperature forcing
+1. Lotka-Volterra: a first ODE model
+2. Soybean growth: fitting many plots
+3. Crop growth: adding weather forcing
+4. Wheat phenology: several states with forcing
 
 This is a first version: each fit covers one time series, such as one plot.
 Fitting many series together, with parameters that vary between groups such as

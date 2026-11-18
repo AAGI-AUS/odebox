@@ -31,13 +31,13 @@ navbar:
     articles:
       text: Articles
       menu:
-        - text: "Soybean growth: fitting field plots"
-          href: articles/soybean-growth.html
-        - text: "Lotka-Volterra predator-prey model"
+        - text: "Lotka-Volterra: a first ODE model"
           href: articles/lotka-volterra.html
-        - text: "Crop growth with weather forcing"
+        - text: "Soybean growth: fitting many plots"
+          href: articles/soybean-growth.html
+        - text: "Crop growth: adding weather forcing"
           href: articles/crop-growth-with-forcing.html
-        - text: "Wheat phenology with temperature forcing"
+        - text: "Wheat phenology: several states with forcing"
           href: articles/wheat-phenology-modelling.html
 
 home:
@@ -45,9 +45,10 @@ home:
 
 articles:
   - title: Vignettes
+    desc: In order, each adds one thing to the previous one.
     contents:
-      - soybean-growth
       - lotka-volterra
+      - soybean-growth
       - crop-growth-with-forcing
       - wheat-phenology-modelling
 

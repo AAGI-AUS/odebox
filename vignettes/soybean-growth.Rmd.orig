@@ -1,8 +1,8 @@
 ---
-title: "Soybean Growth: Fitting Field Plots"
+title: "Soybean Growth: Fitting Many Plots"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Soybean Growth: Fitting Field Plots}
+  %\VignetteIndexEntry{Soybean Growth: Fitting Many Plots}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

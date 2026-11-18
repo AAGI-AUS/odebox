@@ -1,8 +1,8 @@
 ---
-title: "Lotka-Volterra Model"
+title: "Lotka-Volterra: A First ODE Model"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Lotka-Volterra Model}
+  %\VignetteIndexEntry{Lotka-Volterra: A First ODE Model}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

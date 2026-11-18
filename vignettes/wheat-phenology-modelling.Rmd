@@ -1,8 +1,8 @@
 ---
-title: "Wheat Phenology Model with Temperature Forcing"
+title: "Wheat Phenology: Several States with Forcing"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Wheat Phenology Model with Temperature Forcing}
+  %\VignetteIndexEntry{Wheat Phenology: Several States with Forcing}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

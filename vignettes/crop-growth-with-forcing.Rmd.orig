@@ -1,8 +1,8 @@
 ---
-title: "Crop Growth Model with Weather Forcing"
+title: "Crop Growth: Adding Weather Forcing"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Crop Growth Model with Weather Forcing}
+  %\VignetteIndexEntry{Crop Growth: Adding Weather Forcing}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
