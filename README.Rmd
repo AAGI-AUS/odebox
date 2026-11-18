@@ -37,9 +37,25 @@ knitr::opts_chunk$set(
 ## Documentation & Examples
 
 See the `vignettes/` directory for detailed examples and usage:
+
 - Lotka-Volterra predator-prey model
 - Wheat phenology with temperature forcing
 - Crop growth with environmental forcing
+
+## Citation
+
+To cite odebox, use `citation("odebox")`.
+
+As odebox acts as an interface to Stan, please additionally cite:
+
+Carpenter B., Gelman A., Hoffman M. D., Lee D., Goodrich B., Betancourt M.,
+Brubaker M., Guo J., Li P., and Riddell A. (2017). Stan: A probabilistic
+programming language. *Journal of Statistical Software*, 76(1).
+<https://doi.org/10.18637/jss.v076.i01>
+
+odebox also relies on other R packages, in particular
+[cmdstanr](https://mc-stan.org/cmdstanr/), and on R itself; use
+`citation("cmdstanr")` and `citation()` for their references.
 
 ## License
 
