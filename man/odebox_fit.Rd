@@ -46,7 +46,7 @@ columns of \code{forcing}, when they differ}
 \item{t0}{Time of the initial conditions; all observation times must be
 greater than \code{t0}}
 
-\item{verbose}{If \code{TRUE}, show compilation messages}
+\item{verbose}{If \code{TRUE}, say when the Stan program is compiled}
 
 \item{...}{Arguments passed to cmdstanr's \verb{$sample()}, such as \code{chains},
 \code{parallel_chains}, \code{iter_warmup}, \code{iter_sampling}, \code{seed} and \code{adapt_delta}}

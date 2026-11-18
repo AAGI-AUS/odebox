@@ -33,7 +33,7 @@
 #'   columns of `forcing`, when they differ
 #' @param t0 Time of the initial conditions; all observation times must be
 #'   greater than `t0`
-#' @param verbose If `TRUE`, show compilation messages
+#' @param verbose If `TRUE`, say when the Stan program is compiled
 #' @param ... Arguments passed to cmdstanr's `$sample()`, such as `chains`,
 #'   `parallel_chains`, `iter_warmup`, `iter_sampling`, `seed` and `adapt_delta`
 #'
@@ -141,7 +141,14 @@ odebox_compile <- function(code, verbose = TRUE) {
   dir <- getOption("odebox.stan_dir", file.path(tempdir(), "odebox"))
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   file <- cmdstanr::write_stan_file(code, dir = dir)
-  cmdstanr::cmdstan_model(file, quiet = !verbose)
+  mod <- cmdstanr::cmdstan_model(file, compile = FALSE)
+  exe <- tryCatch(mod$exe_file(), error = function(e) "")
+  if (verbose && !(length(exe) == 1 && file.exists(exe))) {
+    message("Compiling the Stan program (once per model; later fits reuse it)...")
+  }
+  # The C++ compiler's own warnings come from Stan's libraries, not the model
+  mod$compile(quiet = TRUE)
+  mod
 }
 
 odebox_state_names <- function(model) vapply(model$state, function(s) s$name, character(1))
@@ -279,8 +286,11 @@ predict.odebox_fit <- function(object, type = c("fitted", "full"), times = NULL,
     code <- odebox_render_predict(model, object$solver, object$likelihood)
     object$cache$predict_model <- odebox_compile(code, verbose = FALSE)
   }
-  gq <- object$cache$predict_model$generate_quantities(fitted_params = draws, data = pred_data,
-                                                       seed = seed)
+  # cmdstanr reports progress on standard output; keep it out of the user's console
+  utils::capture.output(
+    gq <- object$cache$predict_model$generate_quantities(fitted_params = draws, data = pred_data,
+                                                         seed = seed)
+  )
 
   probs <- c((1 - interval) / 2, 1 - (1 - interval) / 2)
   state_names <- odebox_state_names(model)
