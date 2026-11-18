@@ -11,3 +11,5 @@
 ^\.quarto$
 ^dev$
 ^\.gitattributes$
+^vignettes/.*\.Rmd\.orig$
+^vignettes/precompile\.R$

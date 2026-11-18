@@ -7,18 +7,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  warning = FALSE,
-  message = FALSE,
-  comment = "#>",
-  fig.width = 7,
-  fig.height = 5,
-  out.width = "100%",
-  dpi = 96
-)
-```
+
 
 # Introduction
 
@@ -42,7 +31,8 @@ Reference data: Howard (2009), as used in the Stan case study [Predator-Prey Pop
 
 # Load Required Packages
 
-```{r setup}
+
+``` r
 library(ggplot2)
 library(dplyr)
 library(tidyr)
@@ -55,7 +45,8 @@ library(odebox)
 
 # Data
 
-```{r dataset}
+
+``` r
 # Load Hudson Bay lynx-hare data
 lynx_hare_data <- read.csv("https://raw.githubusercontent.com/stan-dev/example-models/master/knitr/lotka-volterra/hudson-bay-lynx-hare.csv", skip = 2)
 ```
@@ -64,7 +55,8 @@ lynx_hare_data <- read.csv("https://raw.githubusercontent.com/stan-dev/example-m
 
 ## Define State Variables
 
-```{r define-states}
+
+``` r
 # Prey population state
 prey_state <- odebox_create_state(
   name = "u",
@@ -87,7 +79,8 @@ lv_states <- list(prey_state, predator_state)
 
 ## Specify Model Parameters
 
-```{r define-parameters}
+
+``` r
 # Model parameters with priors and constraints
 alpha_param <- odebox_create_parameter(
   name = "alpha",
@@ -127,7 +120,8 @@ lv_params <- list(alpha_param, beta_param, gamma_param, delta_param)
 
 ## Assemble Model Object
 
-```{r create-model}
+
+``` r
 # Assemble the Lotka-Volterra model object
 lv_model <- odebox_create_model(
   name = "dz_dt",
@@ -138,7 +132,8 @@ lv_model <- odebox_create_model(
 
 ## Select ODE Solver
 
-```{r create-solver}
+
+``` r
 # Runge-Kutta 4/5 solver with explicit tolerances
 rk45_solver <- odebox_ode_rk45(rel_tol = 1e-6, abs_tol = 1e-8, max_num_steps = 1000)
 
@@ -154,7 +149,8 @@ recompile the model.
 
 ## Specify Likelihood
 
-```{r create-likelihood}
+
+``` r
 # State-specific likelihood for each variable
 lv_likelihood <- odebox_create_likelihood(
   states = list(
@@ -180,7 +176,8 @@ The data start in 1900. We count time in years since 1900, so the 1900 pelts
 are the initial conditions (at `t0 = 0`) and the later years are the
 observations.
 
-```{r prepare-data}
+
+``` r
 lv_observations <- lynx_hare_data %>%
   dplyr::mutate(Year = Year - 1900) %>%
   dplyr::filter(Year > 0)
@@ -195,7 +192,8 @@ lv_initial_conditions <- c(
 program and samples from the posterior. Arguments after `t0` are passed to
 cmdstanr's `$sample()`.
 
-```{r fit-model}
+
+``` r
 fit <- odebox_fit(
   lv_model, lv_likelihood, rk45_solver,
   data = lv_observations,
@@ -213,6 +211,25 @@ fit <- odebox_fit(
 )
 
 fit
+#> odebox fit of model 'dz_dt'
+#>   States:      u, v
+#>   Parameters:  alpha, beta, gamma, delta
+#>   Solver:      ode_rk45(rel_tol=1e-06, abs_tol=1e-08, max_num_steps=1000)
+#>   Data:        20 observation times after t0 = 0
+#>   Sampling:    4 chains, 2000 draws
+#>   Diagnostics: 0 divergent transitions, max R-hat 1.01
+#> 
+#> # A tibble: 8 × 8
+#>   variable     mean      sd      q5     q95  rhat ess_bulk ess_tail
+#>   <chr>       <dbl>   <dbl>   <dbl>   <dbl> <dbl>    <dbl>    <dbl>
+#> 1 alpha      0.551  0.0634   0.451   0.662  1.00      585.     797.
+#> 2 beta       0.0279 0.00414  0.0217  0.0353 1.00      629.     773.
+#> 3 gamma      0.795  0.0880   0.659   0.953  1.00      577.     725.
+#> 4 delta      0.0239 0.00344  0.0189  0.0300 1.01      602.     672.
+#> 5 z_init[1] 33.9    2.97    29.3    39.0    1.00     1237.    1207.
+#> 6 z_init[2]  5.97   0.548    5.12    6.91   1.00     1264.    1096.
+#> 7 sigma[1]   0.248  0.0452   0.187   0.332  0.999    1492.    1322.
+#> 8 sigma[2]   0.251  0.0448   0.187   0.336  1.00     1285.     948.
 ```
 
 The printout gives the model, solver and data, the sampler diagnostics, and a
@@ -223,14 +240,36 @@ errors (`sigma`). `summary(fit)` returns the same table as a data frame.
 
 The draws work with the posterior and bayesplot packages.
 
-```{r diagnostics, out.width="100%"}
+
+``` r
 draws <- as_draws_array(fit)
 pars <- c("alpha", "beta", "gamma", "delta", "sigma[1]", "sigma[2]")
 
 mcmc_trace(draws, pars = pars)
+```
+
+<div class="figure">
+<img src="figures/lotka-volterra-diagnostics-1.png" alt="plot of chunk diagnostics" width="100%" />
+<p class="caption">plot of chunk diagnostics</p>
+</div>
+
+``` r
 mcmc_dens_overlay(draws, pars = pars)
+```
+
+<div class="figure">
+<img src="figures/lotka-volterra-diagnostics-2.png" alt="plot of chunk diagnostics" width="100%" />
+<p class="caption">plot of chunk diagnostics</p>
+</div>
+
+``` r
 mcmc_pairs(draws, pars = c("alpha", "beta", "gamma", "delta"), off_diag_args = list(size = 0.5))
 ```
+
+<div class="figure">
+<img src="figures/lotka-volterra-diagnostics-3.png" alt="plot of chunk diagnostics" width="100%" />
+<p class="caption">plot of chunk diagnostics</p>
+</div>
 
 ## Predictions
 
@@ -238,18 +277,32 @@ mcmc_pairs(draws, pars = c("alpha", "beta", "gamma", "delta"), off_diag_args = l
 credible interval and the prediction interval for new observations. By default
 it predicts on a yearly grid; `times` gives a finer one for smooth curves.
 
-```{r plot-fit, out.width="100%"}
+
+``` r
 plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
   ggplot2::labs(x = "Years since 1900", y = "Pelts (thousands)")
 ```
+
+<div class="figure">
+<img src="figures/lotka-volterra-plot-fit-1.png" alt="plot of chunk plot-fit" width="100%" />
+<p class="caption">plot of chunk plot-fit</p>
+</div>
 
 `predict()` returns the same numbers as a data frame: at the observation times
 (`type = "fitted"`), on a yearly grid from 1900 (`type = "full"`), or at any
 `times`.
 
-```{r predictions}
+
+``` r
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
+#>   Year state     mean    lower    upper pred_lower pred_upper
+#> 1    0     u 33.92374 29.31186 38.95639   21.59154   51.25388
+#> 2    1     u 49.26605 42.42450 57.22247   31.61480   76.99479
+#> 3    2     u 65.79206 55.81883 77.36066   42.99364  102.83216
+#> 4    3     u 65.78018 55.16373 78.08667   41.96000   99.63607
+#> 5    4     u 38.61023 32.26302 45.81042   24.23835   60.74254
+#> 6    5     u 19.31132 16.56744 22.47185   12.53505   29.36378
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
@@ -259,13 +312,91 @@ Predictions run a separate Stan program over the posterior draws, so they need
 no refit. The generated code of both programs is available with
 `odebox_stancode()`:
 
-```{r stan-code}
+
+``` r
 odebox_stancode(fit)
+#> functions {
+#>   vector dz_dt(real t, // time
+#>                vector z, // system state {Prey population, Predator population}
+#>                array[] real theta) { // parameters
+#>     real u = z[1]; // Prey population
+#>     real v = z[2]; // Predator population
+#> 
+#>     real alpha = theta[1];
+#>     real beta = theta[2];
+#>     real gamma = theta[3];
+#>     real delta = theta[4];
+#> 
+#>     vector[2] dzdt;
+#>     dzdt[1] = (alpha - beta * v) * u;
+#>     dzdt[2] = (-gamma + delta * u) * v;
+#>     return dzdt;
+#>   }
+#> }
+#> 
+#> data {
+#>   int<lower=0> N; // number of time points
+#>   array[N] real ts; // time points
+#>   real t0; // time of the initial conditions
+#>   array[2] real y_init; // initial observations
+#>   array[N, 2] real y; // observed data
+#>   // Solver settings
+#>   real<lower=0> rel_tol; // relative tolerance
+#>   real<lower=0> abs_tol; // absolute tolerance
+#>   int<lower=1> max_num_steps; // maximum number of solver steps
+#> }
+#> 
+#> parameters {
+#>   real<lower=0> alpha;
+#>   real<lower=0> beta;
+#>   real<lower=0> gamma;
+#>   real<lower=0, upper=1> delta;
+#>   vector<lower=0>[2] z_init; // initial state
+#>   array[2] real<lower=0> sigma; // measurement errors
+#> }
+#> 
+#> transformed parameters {
+#>   array[4] real theta = {alpha, beta, gamma, delta};
+#>   array[N] vector[2] sol = ode_rk45_tol(dz_dt, z_init, t0, ts, rel_tol, abs_tol, max_num_steps, theta);
+#>   array[N, 2] real z;
+#>   for (i_time in 1:N) {
+#>     for (i_state in 1:2) {
+#>       z[i_time, i_state] = sol[i_time][i_state];
+#>     }
+#>   }
+#> }
+#> 
+#> model {
+#>   // Priors
+#>   alpha ~ normal(1, 0.5);
+#>   beta ~ normal(0.05, 0.05);
+#>   gamma ~ normal(1, 0.5);
+#>   delta ~ normal(0.05, 0.05);
+#> 
+#>   // Likelihood
+#>   sigma[1] ~ lognormal(-1, 1);
+#>   sigma[2] ~ lognormal(-1, 1);
+#> 
+#>   // Initial condition priors and likelihood
+#>   z_init[1] ~ lognormal(log(10), 1);
+#>   y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
+#>   z_init[2] ~ lognormal(log(10), 1);
+#>   y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
+#> 
+#>   // Observation likelihood
+#>   y[:, 1] ~ lognormal(log(z[:, 1]), sigma[1]);
+#>   y[:, 2] ~ lognormal(log(z[:, 2]), sigma[2]);
+#> }
+#> 
+#> generated quantities {
+#>   // No posterior predictive samples requested
+#> }
 ```
 
 # Generate deSolve-Compatible Function
 
-```{r desolve-function}
+
+``` r
 # Generate deSolve function for the model
 lv_desolve_fun <- odebox_render_desolve(lv_model, name = "lotka_volterra")
 
@@ -296,6 +427,11 @@ ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = spec
   ggplot2::theme_minimal() +
   ggplot2::theme(legend.position = "bottom")
 ```
+
+<div class="figure">
+<img src="figures/lotka-volterra-desolve-function-1.png" alt="plot of chunk desolve-function" width="100%" />
+<p class="caption">plot of chunk desolve-function</p>
+</div>
 
 # Summary
 

@@ -7,18 +7,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  warning = FALSE,
-  message = FALSE,
-  comment = "#>",
-  fig.width = 7,
-  fig.height = 5,
-  out.width = "100%",
-  dpi = 96
-)
-```
+
 
 # Introduction
 
@@ -45,7 +34,8 @@ The model represents biomass growth driven by photosynthesis (proportional to in
 
 # Load Required Packages
 
-```{r setup}
+
+``` r
 library(ggplot2)
 library(dplyr)
 library(tibble)
@@ -57,7 +47,8 @@ library(odebox)
 
 # Simulate Synthetic Data
 
-```{r generate-data}
+
+``` r
 set.seed(42)
 
 # Simulate wheat growing season (150 days)
@@ -111,7 +102,8 @@ obs_data <- dplyr::left_join(radiation_data[radiation_data$day %in% obs_days, ],
 
 # Visualize Data
 
-```{r plot-synthetic-data, fig.height=6, out.width="100%"}
+
+``` r
 radiation_plot <- ggplot2::ggplot(full_data_daily, ggplot2::aes(x = day, y = radiation)) +
   ggplot2::geom_line(color = "orange", linewidth = 0.7) +
   ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), color = "darkorange", size = 1.5) +
@@ -129,11 +121,17 @@ biomass_plot <- ggplot2::ggplot() +
 radiation_plot / biomass_plot
 ```
 
+<div class="figure">
+<img src="figures/crop-growth-with-forcing-plot-synthetic-data-1.png" alt="plot of chunk plot-synthetic-data" width="100%" />
+<p class="caption">plot of chunk plot-synthetic-data</p>
+</div>
+
 # Model Specification
 
 ## Define Forcing Variable
 
-```{r define-forcing}
+
+``` r
 radiation_forcing <- odebox_create_forcing(
   name = "radiation",
   definition = "Daily solar radiation forcing", 
@@ -143,7 +141,8 @@ radiation_forcing <- odebox_create_forcing(
 
 ## Define State Variable
 
-```{r define-wheat-state}
+
+``` r
 # Biomass state variable with radiation as forcing
 biomass_state <- odebox_create_state(
   name = "B",
@@ -158,7 +157,8 @@ wheat_states <- list(biomass_state)
 
 ## Specify Model Parameters
 
-```{r define-wheat-parameters}
+
+``` r
 # Model parameters with priors and constraints
 RUE_param <- odebox_create_parameter(
   name = "RUE",
@@ -197,7 +197,8 @@ wheat_params <- list(RUE_param, k_param, SLA_param, r_param)
 
 ## Assemble Model Object with Forcing
 
-```{r create-wheat-model}
+
+``` r
 wheat_model <- odebox_create_model(
   name = "wheat_rue_forcing",
   state = wheat_states,
@@ -212,7 +213,8 @@ The data were simulated with daily steps, so we fit with a fixed-step Euler
 solver and a one-day step. The step size is passed to Stan as data, so trying a
 smaller `dt` does not recompile the model.
 
-```{r create-solver-likelihood}
+
+``` r
 wheat_solver <- odebox_ode_euler(dt = 1)
 
 # Likelihood for biomass measurements
@@ -234,7 +236,8 @@ Biomass at emergence (day 1, the start of the simulation) is the initial
 condition, so `t0 = 1` and the weekly measurements from day 7 are the
 observations. The radiation data provide the forcing.
 
-```{r fit-model}
+
+``` r
 wheat_fit <- odebox_fit(
   wheat_model, wheat_likelihood, wheat_solver,
   data = wheat_data,
@@ -255,20 +258,45 @@ wheat_fit <- odebox_fit(
 )
 
 wheat_fit
+#> odebox fit of model 'wheat_rue_forcing'
+#>   States:      B
+#>   Parameters:  RUE, kappa, SLA, r
+#>   Forcing:     radiation
+#>   Solver:      ode_euler(dt=1)
+#>   Data:        21 observation times after t0 = 1
+#>   Sampling:    4 chains, 4000 draws
+#>   Diagnostics: 0 divergent transitions, max R-hat 1
+#> 
+#> # A tibble: 6 × 8
+#>   variable     mean        sd      q5     q95  rhat ess_bulk ess_tail
+#>   <chr>       <dbl>     <dbl>   <dbl>   <dbl> <dbl>    <dbl>    <dbl>
+#> 1 RUE        1.39    0.0573    1.30    1.48    1.00    1661.    2043.
+#> 2 kappa      0.493   0.0907    0.346   0.645   1.00    2475.    1513.
+#> 3 SLA        0.0217  0.00427   0.0152  0.0293  1.00    2632.    2248.
+#> 4 r          0.0143  0.000901  0.0129  0.0158  1.00    1688.    2105.
+#> 5 z_init[1] 50.9    13.1      30.3    73.4     1.00    2312.    2060.
+#> 6 sigma[1]  46.8     4.32     40.2    54.4     1.00    2632.    2305.
 ```
 
 ## Diagnostics
 
-```{r diagnostics, out.width="100%"}
+
+``` r
 mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "SLA", "r", "sigma[1]"))
 ```
+
+<div class="figure">
+<img src="figures/crop-growth-with-forcing-diagnostics-1.png" alt="plot of chunk diagnostics" width="100%" />
+<p class="caption">plot of chunk diagnostics</p>
+</div>
 
 ## Predictions
 
 `plot()` shows the measured biomass with the fitted daily curve, its credible
 interval and the prediction interval for new measurements.
 
-```{r plot-results, out.width="100%"}
+
+``` r
 plot(wheat_fit, interval = 0.95) +
   ggplot2::geom_line(data = wheat_full, ggplot2::aes(x = day, y = biomass_true),
                      linetype = "dashed", colour = "grey40") +
@@ -276,12 +304,18 @@ plot(wheat_fit, interval = 0.95) +
                 subtitle = "Dashed: true biomass used to simulate the data")
 ```
 
+<div class="figure">
+<img src="figures/crop-growth-with-forcing-plot-results-1.png" alt="plot of chunk plot-results" width="100%" />
+<p class="caption">plot of chunk plot-results</p>
+</div>
+
 ## Predicting with New Weather
 
 Because the forcing is data, the fitted model can predict biomass under other
 weather without refitting. Here, a season with 30% less radiation:
 
-```{r new-weather, out.width="100%"}
+
+``` r
 dull_season <- radiation_data %>%
   dplyr::mutate(radiation = 0.7 * radiation)
 
@@ -301,6 +335,11 @@ ggplot2::ggplot(scenarios, ggplot2::aes(day, mean, colour = season, fill = seaso
   ggplot2::theme_minimal() +
   ggplot2::theme(legend.position = "top")
 ```
+
+<div class="figure">
+<img src="figures/crop-growth-with-forcing-new-weather-1.png" alt="plot of chunk new-weather" width="100%" />
+<p class="caption">plot of chunk new-weather</p>
+</div>
 
 # Summary
 

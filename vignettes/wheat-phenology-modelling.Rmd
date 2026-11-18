@@ -7,18 +7,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  warning = FALSE,
-  message = FALSE,
-  comment = "#>",
-  fig.width = 7,
-  fig.height = 5,
-  out.width = "100%",
-  dpi = 96
-)
-```
+
 
 # Introduction
 
@@ -71,7 +60,8 @@ The model uses appropriate likelihood distributions for each state variable:
 
 # Load Required Packages
 
-```{r setup}
+
+``` r
 library(ggplot2)
 library(dplyr)
 library(tidyr)
@@ -84,7 +74,8 @@ library(odebox)
 
 # Simulate Synthetic Data
 
-```{r generate-data}
+
+``` r
 # For demonstration purposes, we'll create synthetic wheat phenology data
 set.seed(42)
 
@@ -189,7 +180,8 @@ wheat_data <- simulate_wheat_phenology(temperature_data)
 
 # Visualize Data
 
-```{r plot-synthetic-data, fig.height=10, out.width="100%"}
+
+``` r
 # Temperature plot
 temp_plot <- ggplot2::ggplot(wheat_data$forcing_data, ggplot2::aes(x = dae, y = Tavg)) +
   ggplot2::geom_line(color = "red", alpha = 0.7) +
@@ -222,13 +214,19 @@ pheno_plot <- ggplot2::ggplot(pheno_data_long, ggplot2::aes(x = dae, y = value, 
 temp_plot / pheno_plot
 ```
 
+<div class="figure">
+<img src="figures/wheat-phenology-modelling-plot-synthetic-data-1.png" alt="plot of chunk plot-synthetic-data" width="100%" />
+<p class="caption">plot of chunk plot-synthetic-data</p>
+</div>
+
 # Model Specification
 
 ## Define Custom Function
 
 We first define a smooth switching function to control transitions in the model:
 
-```{r define-function}
+
+``` r
 # Define a smooth switching function for model transitions
 ratio_switch <- odebox_create_function(
   name = "ratio_switch",
@@ -240,7 +238,8 @@ ratio_switch <- odebox_create_function(
 
 ## Define Forcing Variable
 
-```{r define-forcing}
+
+``` r
 # Define temperature forcing
 temperature_forcing <- odebox_create_forcing(
   name = "Tavg",
@@ -251,7 +250,8 @@ temperature_forcing <- odebox_create_forcing(
 
 ## Define State Variables
 
-```{r define-states}
+
+``` r
 # Define thermal time state variable
 thermal_time_state <- odebox_create_state(
   name = "TT",
@@ -282,7 +282,8 @@ wheat_states <- list(thermal_time_state, head_count_state, gai_state)
 
 ## Specify Model Parameters
 
-```{r define-parameters}
+
+``` r
 # Base temperature parameter
 Tbase_param <- odebox_create_parameter(
   name = "Tbase",
@@ -352,7 +353,8 @@ wheat_params <- list(Tbase_param, r_param, maxcount_param, TTL_param,
 
 ## Assemble Model Object
 
-```{r create-model}
+
+``` r
 # Create the complete wheat phenology model with temperature forcing and custom functions
 wheat_model <- odebox_create_model(
   name = "wheat_phenology_ode",
@@ -369,7 +371,8 @@ We use a fixed-step Euler solver with half-day steps. The head-count equation
 changes quickly when the growth rate `r` is large, and one-day steps can then
 overshoot `maxcount` during warm-up.
 
-```{r create-solver-likelihood}
+
+``` r
 wheat_solver <- odebox_ode_euler(dt = 0.5)
 
 # Define state-specific likelihood for all three variables
@@ -402,7 +405,8 @@ wheat_likelihood <- odebox_create_likelihood(
 The simulation starts at emergence (day 1), so `t0 = 1` and the initial
 conditions are the values at emergence.
 
-```{r fit-model}
+
+``` r
 wheat_fit <- odebox_fit(
   wheat_model, wheat_likelihood, wheat_solver,
   data = wheat_data$observations,
@@ -421,21 +425,61 @@ wheat_fit <- odebox_fit(
 )
 
 wheat_fit
+#> odebox fit of model 'wheat_phenology_ode'
+#>   States:      TT, Count, GAI
+#>   Parameters:  Tbase, r, maxcount, TTL, Alpha, K, senrate
+#>   Forcing:     Tavg
+#>   Solver:      ode_euler(dt=0.5)
+#>   Data:        20 observation times after t0 = 1
+#>   Sampling:    4 chains, 4000 draws
+#>   Diagnostics: 0 divergent transitions, max R-hat 1
+#> 
+#> # A tibble: 13 × 8
+#>    variable       mean         sd         q5        q95  rhat ess_bulk ess_tail
+#>    <chr>         <dbl>      <dbl>      <dbl>      <dbl> <dbl>    <dbl>    <dbl>
+#>  1 Tbase       1.33     0.999      -0.470       2.81     1.00    1763.    1114.
+#>  2 r           0.0244   0.0129      0.0129      0.0476   1.00    1829.    1471.
+#>  3 maxcount   39.9      0.715      38.8        41.1      1.00    3483.    2362.
+#>  4 TTL       993.      15.2       969.       1019.       1.00    2429.    2111.
+#>  5 Alpha       0.00609  0.000442    0.00539     0.00686  1.00    1972.    1986.
+#>  6 K           0.638    0.0947      0.481       0.793    1.00    2194.    2384.
+#>  7 senrate     0.00104  0.0000332   0.000992    0.00110  1.00    2810.    2379.
+#>  8 z_init[1]   5.19     4.28        0.349      13.5      1.00    1905.    1684.
+#>  9 z_init[2]   0.498    0.373       0.0383      1.21     1.00    2139.    1331.
+#> 10 z_init[3]   0.0111   0.00311     0.00652     0.0166   1.00    2091.    1914.
+#> 11 sigma[1]   23.8      4.17       18.1        31.6      1.00    3615.    2613.
+#> 12 sigma[2]    2.44     0.320       1.97        3.01     1.00    3707.    3103.
+#> 13 sigma[3]    0.0308   0.00576     0.0230      0.0415   1.00    2542.    2245.
 ```
 
 ## Diagnostics
 
-```{r diagnostics, fig.height=6, out.width="100%"}
+
+``` r
 draws <- as_draws_array(wheat_fit)
 pars <- c("Tbase", "r", "maxcount", "TTL", "Alpha", "K", "senrate")
 
 mcmc_trace(draws, pars = pars)
+```
+
+<div class="figure">
+<img src="figures/wheat-phenology-modelling-diagnostics-1.png" alt="plot of chunk diagnostics" width="100%" />
+<p class="caption">plot of chunk diagnostics</p>
+</div>
+
+``` r
 mcmc_dens_overlay(draws, pars = pars)
 ```
 
+<div class="figure">
+<img src="figures/wheat-phenology-modelling-diagnostics-2.png" alt="plot of chunk diagnostics" width="100%" />
+<p class="caption">plot of chunk diagnostics</p>
+</div>
+
 ## Predictions
 
-```{r plot-results, fig.height=8, out.width="100%"}
+
+``` r
 # plot() titles each panel "definition (name)"; label the true values the same way
 state_labels <- vapply(wheat_model$state, function(s) paste0(s$definition, " (", s$name, ")"), "")
 
@@ -452,11 +496,24 @@ plot(wheat_fit, interval = 0.95) +
                 subtitle = "Dashed: true values used to simulate the data")
 ```
 
+<div class="figure">
+<img src="figures/wheat-phenology-modelling-plot-results-1.png" alt="plot of chunk plot-results" width="100%" />
+<p class="caption">plot of chunk plot-results</p>
+</div>
+
 The daily predictions are available as a data frame:
 
-```{r predictions}
+
+``` r
 predictions <- predict(wheat_fit, type = "full", interval = 0.95)
 head(predictions)
+#>   dae state      mean      lower    upper  pred_lower pred_upper
+#> 1   1    TT  5.187322  0.1819409 16.16219 -43.3441543   53.44999
+#> 2   2    TT 14.979789 10.0493204 25.71375 -35.3252821   62.42636
+#> 3   3    TT 20.790885 15.9574185 31.11338 -26.8600874   69.72786
+#> 4   4    TT 29.338727 24.5153838 39.35222 -19.2287400   78.71495
+#> 5   5    TT 38.508542 33.6897685 48.21392  -9.9118951   86.53384
+#> 6   6    TT 46.809626 41.9726050 56.28538  -0.3039127   95.12696
 ```
 
 # Summary

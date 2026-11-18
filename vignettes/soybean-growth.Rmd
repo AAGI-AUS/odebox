@@ -7,18 +7,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  warning = FALSE,
-  message = FALSE,
-  comment = "#>",
-  fig.width = 7,
-  fig.height = 5,
-  out.width = "100%",
-  dpi = 96
-)
-```
+
 
 # Introduction
 
@@ -32,7 +21,8 @@ for how fast the leaf weight changes, given its current value. We first fit one
 plot in detail, then fit every plot of one season, one at a time, and compare
 the results with nonlinear least squares.
 
-```{r setup}
+
+``` r
 library(ggplot2)
 library(nlme)
 library(odebox)
@@ -46,16 +36,28 @@ introduction), `Time` the days after planting and `weight` the average leaf
 weight per plant (g). We use the 1988 season: eight plots of each genotype, each
 sampled on the same ten days.
 
-```{r data}
+
+``` r
 soy <- as.data.frame(Soybean)
 soy$Plot <- as.character(soy$Plot)
 soy$Variety <- as.character(soy$Variety)
 soy88 <- soy[soy$Year == "1988", c("Plot", "Variety", "Time", "weight")]
 head(soy88)
+#>     Plot Variety Time weight
+#> 1 1988F1       F   14  0.106
+#> 2 1988F1       F   21  0.261
+#> 3 1988F1       F   28  0.666
+#> 4 1988F1       F   35  2.110
+#> 5 1988F1       F   42  3.560
+#> 6 1988F1       F   49  6.230
 table(soy88$Variety) / 10
+#> 
+#>   F   P 
+#> 7.6 8.0
 ```
 
-```{r plot-data, fig.height=4}
+
+``` r
 variety_colours <- c(F = "#2a78d6", P = "#eb6834")
 
 ggplot(soy88, aes(Time, weight, group = Plot, colour = Variety)) +
@@ -66,6 +68,11 @@ ggplot(soy88, aes(Time, weight, group = Plot, colour = Variety)) +
   theme_minimal() +
   theme(legend.position = "top")
 ```
+
+<div class="figure">
+<img src="figures/soybean-growth-plot-data-1.png" alt="plot of chunk plot-data" width="100%" />
+<p class="caption">plot of chunk plot-data</p>
+</div>
 
 The curves are S-shaped: slow growth at first, a rapid phase, then a plateau.
 Some plots have levelled off by the last sample; others are still growing.
@@ -87,7 +94,8 @@ The state is the quantity that the ODE follows over time: here, the leaf weight
 $W$. Its equation is written as a formula, using the names of the parameters
 defined in the next step.
 
-```{r state}
+
+``` r
 weight_state <- odebox_create_state(
   name = "W",
   definition = "Leaf weight per plant",
@@ -104,7 +112,8 @@ constraint `<lower=0>` keeps both parameters positive. Leaf weights of about
 ($r \approx 0.1$) are typical for soybean, so the priors are centred there and
 are wide enough to let the data decide.
 
-```{r params}
+
+``` r
 rate <- odebox_create_parameter(
   name = "r",
   definition = "Relative growth rate",
@@ -126,7 +135,8 @@ capacity <- odebox_create_parameter(
 
 The model combines the state and the parameters.
 
-```{r model}
+
+``` r
 soy_model <- odebox_create_model(
   name = "logistic",
   state = list(weight_state),
@@ -145,7 +155,8 @@ Each curve starts at the first sampling day, from a leaf weight that is
 estimated: the first measurement informs it, with the same measurement error as
 the rest. `init_prior` is the prior on that starting weight.
 
-```{r likelihood}
+
+``` r
 soy_likelihood <- odebox_create_likelihood(list(
   W = list(
     distribution = "lognormal",
@@ -164,7 +175,8 @@ condition and the start time `t0`; the later samples are the observations.
 `state_mapping` says that the state `W` is the column `weight`. The remaining
 arguments go to the sampler.
 
-```{r fit-one}
+
+``` r
 plot_F1 <- soy88[soy88$Plot == "1988F1", ]
 first <- plot_F1[which.min(plot_F1$Time), ]
 
@@ -178,6 +190,21 @@ fit <- odebox_fit(
 )
 
 fit
+#> odebox fit of model 'logistic'
+#>   States:      W
+#>   Parameters:  r, K
+#>   Solver:      ode_rk45(rel_tol=1e-06, abs_tol=1e-08, max_num_steps=1000)
+#>   Data:        9 observation times after t0 = 14
+#>   Sampling:    4 chains, 4000 draws
+#>   Diagnostics: 0 divergent transitions, max R-hat 1
+#> 
+#> # A tibble: 4 × 8
+#>   variable    mean      sd      q5    q95  rhat ess_bulk ess_tail
+#>   <chr>      <dbl>   <dbl>   <dbl>  <dbl> <dbl>    <dbl>    <dbl>
+#> 1 r          0.131 0.00796  0.119   0.144  1.00    1141.    1203.
+#> 2 K         17.5   2.30    14.3    21.7    1.00    1412.    1142.
+#> 3 z_init[1]  0.113 0.0160   0.0905  0.139  1.00    1447.    1676.
+#> 4 sigma[1]   0.170 0.0580   0.102   0.283  1.00    1250.    1477.
 ```
 
 The printout reports the sampler diagnostics (no divergent transitions and
@@ -189,16 +216,27 @@ the same table as a data frame.
 `plot()` shows the measurements with the fitted curve, its credible interval
 and the interval for new measurements.
 
-```{r plot-one, fig.height=4}
+
+``` r
 plot(fit) +
   labs(x = "Days after planting", y = "Leaf weight per plant (g)")
 ```
 
+<div class="figure">
+<img src="figures/soybean-growth-plot-one-1.png" alt="plot of chunk plot-one" width="100%" />
+<p class="caption">plot of chunk plot-one</p>
+</div>
+
 `predict()` solves the ODE at any times without refitting: here, the expected
 leaf weight two weeks after the last sample.
 
-```{r predict-one}
+
+``` r
 predict(fit, times = c(77, 84, 91))
+#>   Time state     mean    lower    upper pred_lower pred_upper
+#> 1   77     W 16.68481 13.94344 20.12052   11.88164   23.36342
+#> 2   84     W 17.12463 14.15654 20.90787   12.07330   24.29375
+#> 3   91     W 17.31385 14.26645 21.35350   12.28249   24.65603
 ```
 
 # Fitting Every Plot
@@ -206,7 +244,8 @@ predict(fit, times = c(77, 84, 91))
 The same model fits each of the 16 plots of 1988, one at a time. The Stan
 program is compiled once and reused, so each fit takes a few seconds.
 
-```{r fit-all}
+
+``` r
 fit_plot <- function(d) {
   first <- d[which.min(d$Time), ]
   odebox_fit(
@@ -226,12 +265,14 @@ estimates <- do.call(rbind, lapply(names(fits), function(p) {
              mean = s$mean, lower = s$q5, upper = s$q95, rhat = s$rhat)
 }))
 max(estimates$rhat)
+#> [1] 1.008059
 ```
 
-All chains agree (largest R-hat `r round(max(estimates$rhat), 3)`). The
+All chains agree (largest R-hat 1.008). The
 estimates for each plot, with 90% credible intervals:
 
-```{r plot-all, fig.height=5}
+
+``` r
 estimates$parameter <- factor(estimates$parameter, levels = c("r", "K"),
                               labels = c("r: growth rate (1/day)", "K: capacity (g)"))
 
@@ -244,12 +285,15 @@ ggplot(estimates, aes(mean, Plot, colour = Variety)) +
   theme(legend.position = "top", strip.text = element_text(face = "bold", hjust = 0))
 ```
 
-```{r rate-range, include = FALSE}
-r_means <- estimates$mean[estimates$parameter == "r: growth rate (1/day)"]
-```
+<div class="figure">
+<img src="figures/soybean-growth-plot-all-1.png" alt="plot of chunk plot-all" width="100%" />
+<p class="caption">plot of chunk plot-all</p>
+</div>
 
-Growth rates are well determined, between `r round(min(r_means), 2)` and
-`r round(max(r_means), 2)` per day. The capacity is less certain, most of all
+
+
+Growth rates are well determined, between 0.12 and
+0.14 per day. The capacity is less certain, most of all
 in plots whose plateau the data do not show clearly, such as `1988F5`, which
 has only eight samples: there the prior on $K$ keeps the estimate within
 plausible values, and the wide interval says how little the data tell.
@@ -262,7 +306,8 @@ package (Pinheiro and Bates, 2000). That model writes the curve directly as
 `Asym / (1 + exp((xmid - Time) / scal))`, where `Asym` is the capacity $K$ and
 `1 / scal` the growth rate $r$.
 
-```{r nls}
+
+``` r
 nls_fits <- nlsList(weight ~ SSlogis(Time, Asym, xmid, scal) | Plot, data = soy88)
 nls_coef <- coef(nls_fits)
 
@@ -275,19 +320,36 @@ comparison <- data.frame(
   K_nls = round(nls_coef[K_odebox$Plot, "Asym"], 1)
 )
 comparison
+#>      Plot K_odebox K_lower K_upper K_nls
+#> 1  1988F1     17.5    14.3    21.7  20.3
+#> 2  1988F2     19.0    14.4    25.1  19.7
+#> 3  1988F3     22.8    18.7    27.7  23.7
+#> 4  1988F4     18.5    13.9    24.5  15.2
+#> 5  1988F5     18.9    13.0    26.6  30.6
+#> 6  1988F6     20.2    16.7    24.6  23.3
+#> 7  1988F7     19.5    15.0    24.9  19.9
+#> 8  1988F8     21.1    17.8    25.4  22.8
+#> 9  1988P1     18.9    16.5    21.8  17.3
+#> 10 1988P2     24.3    19.1    30.2  36.7
+#> 11 1988P3     22.8    17.9    28.5  24.9
+#> 12 1988P4     19.2    15.1    24.5  24.0
+#> 13 1988P5     18.7    16.5    21.4  17.7
+#> 14 1988P6     23.0    17.6    29.6 163.7
+#> 15 1988P7     23.6    21.1    26.3  27.5
+#> 16 1988P8     21.0    15.5    27.8  28.2
 n_agree <- sum(comparison$K_nls >= comparison$K_lower & comparison$K_nls <= comparison$K_upper)
 p6 <- soy88[soy88$Plot == "1988P6", ]
 p6 <- p6[order(p6$Time), ]
 p6_cmp <- comparison[comparison$Plot == "1988P6", ]
 ```
 
-For `r n_agree` of the 16 plots, the least-squares capacity lies within the
+For 11 of the 16 plots, the least-squares capacity lies within the
 odebox credible interval. Where they differ, a few late samples drive the
 least-squares fit. In plot `1988P6`, the last sample doubled in one week, from
-`r round(p6$weight[9], 1)` to `r round(p6$weight[10], 1)` g; least squares
-follows that jump and puts the capacity at `r p6_cmp$K_nls` g, far beyond any
-other plot. odebox gives `r p6_cmp$K_odebox` g, with an interval of
-`r p6_cmp$K_lower` to `r p6_cmp$K_upper` g: the prior and the proportional
+14.4 to 30.3 g; least squares
+follows that jump and puts the capacity at 163.7 g, far beyond any
+other plot. odebox gives 23 g, with an interval of
+17.6 to 29.6 g: the prior and the proportional
 error keep one sample from dominating, and the interval shows the uncertainty
 that remains. The two fits also
 weigh the data differently: least squares assumes a constant error in grams, so

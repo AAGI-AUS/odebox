@@ -1,0 +1,309 @@
+---
+title: "Lotka-Volterra Model"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Lotka-Volterra Model}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5,
+  fig.path = "figures/lotka-volterra-",
+  out.width = "100%",
+  dpi = 96
+)
+```
+
+# Introduction
+
+This vignette demonstrates how to specify and fit a Lotka-Volterra predator-prey model using odebox and Stan. The workflow covers model specification, data preparation, fitting, and basic diagnostics.
+
+The Lotka-Volterra model describes the dynamics of two species: prey and predator. The system is defined by:
+
+$$\frac{du}{dt} = (\alpha - \beta v) u$$
+$$\frac{dv}{dt} = (-\gamma + \delta u) v$$
+
+Where:
+
+- $u$ = prey population
+- $v$ = predator population
+- $\alpha$ = prey growth rate
+- $\beta$ = predation rate
+- $\gamma$ = predator death rate
+- $\delta$ = predation efficiency
+
+Reference data: Howard (2009), as used in the Stan case study [Predator-Prey Population Dynamics](https://mc-stan.org/learn-stan/case-studies/lotka-volterra-predator-prey.html).
+
+# Load Required Packages
+
+```{r setup}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(cmdstanr)
+library(bayesplot)
+library(posterior)
+library(deSolve)
+library(odebox)
+```
+
+# Data
+
+```{r dataset}
+# Load Hudson Bay lynx-hare data
+lynx_hare_data <- read.csv("https://raw.githubusercontent.com/stan-dev/example-models/master/knitr/lotka-volterra/hudson-bay-lynx-hare.csv", skip = 2)
+```
+
+# Model Specification
+
+## Define State Variables
+
+```{r define-states}
+# Prey population state
+prey_state <- odebox_create_state(
+  name = "u",
+  definition = "Prey population",
+  units = "individuals",
+  equation = ~ (alpha - beta * v) * u
+)
+
+# Predator population state
+predator_state <- odebox_create_state(
+  name = "v", 
+  definition = "Predator population",
+  units = "individuals",
+  equation = ~ (-gamma + delta * u) * v
+)
+
+# Combine states
+lv_states <- list(prey_state, predator_state)
+```
+
+## Specify Model Parameters
+
+```{r define-parameters}
+# Model parameters with priors and constraints
+alpha_param <- odebox_create_parameter(
+  name = "alpha",
+  definition = "Prey intrinsic growth rate", 
+  units = "1/time",
+  prior = "normal(1, 0.5)",
+  constraints = "<lower=0>"
+)
+
+beta_param <- odebox_create_parameter(
+  name = "beta",
+  definition = "Predation rate",
+  units = "1/(predator*time)", 
+  prior = "normal(0.05, 0.05)",
+  constraints = "<lower=0>"
+)
+
+gamma_param <- odebox_create_parameter(
+  name = "gamma", 
+  definition = "Predator death rate",
+  units = "1/time",
+  prior = "normal(1, 0.5)",
+  constraints = "<lower=0>"
+)
+
+delta_param <- odebox_create_parameter(
+  name = "delta",
+  definition = "Predation efficiency",
+  units = "1/(prey*time)",
+  prior = "normal(0.05, 0.05)",
+  constraints = "<lower=0, upper=1>"
+)
+
+# Combine parameters
+lv_params <- list(alpha_param, beta_param, gamma_param, delta_param)
+```
+
+## Assemble Model Object
+
+```{r create-model}
+# Assemble the Lotka-Volterra model object
+lv_model <- odebox_create_model(
+  name = "dz_dt",
+  state = lv_states,
+  parms = lv_params
+)
+```
+
+## Select ODE Solver
+
+```{r create-solver}
+# Runge-Kutta 4/5 solver with explicit tolerances
+rk45_solver <- odebox_ode_rk45(rel_tol = 1e-6, abs_tol = 1e-8, max_num_steps = 1000)
+
+# Other solvers:
+# odebox_ode_bdf()           # stiff systems
+# odebox_ode_adams()         # smooth non-stiff systems, high accuracy
+# odebox_ode_ckrk()          # non-stiff, fast oscillations
+# odebox_ode_euler(dt = 0.1) # fixed step
+```
+
+The tolerances are passed to Stan as data, so changing them later does not
+recompile the model.
+
+## Specify Likelihood
+
+```{r create-likelihood}
+# State-specific likelihood for each variable
+lv_likelihood <- odebox_create_likelihood(
+  states = list(
+    u = list(
+      distribution = "lognormal",
+      link = "log",
+      error_prior = "lognormal(-1, 1)",      # Observation error
+      init_prior = "lognormal(log(10), 1)"  # Initial value
+    ),
+    v = list(
+      distribution = "lognormal",
+      link = "log",
+      error_prior = "lognormal(-1, 1)",      # Observation error
+      init_prior = "lognormal(log(10), 1)"  # Initial value
+    )
+  )
+)
+```
+
+# Fit the Model
+
+The data start in 1900. We count time in years since 1900, so the 1900 pelts
+are the initial conditions (at `t0 = 0`) and the later years are the
+observations.
+
+```{r prepare-data}
+lv_observations <- lynx_hare_data %>%
+  dplyr::mutate(Year = Year - 1900) %>%
+  dplyr::filter(Year > 0)
+
+lv_initial_conditions <- c(
+  u = lynx_hare_data$Hare[1],   # Hare pelts in 1900
+  v = lynx_hare_data$Lynx[1]    # Lynx pelts in 1900
+)
+```
+
+`odebox_fit()` generates the Stan program, prepares the data, compiles the
+program and samples from the posterior. Arguments after `t0` are passed to
+cmdstanr's `$sample()`.
+
+```{r fit-model}
+fit <- odebox_fit(
+  lv_model, lv_likelihood, rk45_solver,
+  data = lv_observations,
+  time = "Year",
+  initial_conditions = lv_initial_conditions,
+  state_mapping = c(u = "Hare", v = "Lynx"),
+  chains = 4,
+  parallel_chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 123,
+  refresh = 0,
+  show_messages = FALSE,
+  show_exceptions = FALSE
+)
+
+fit
+```
+
+The printout gives the model, solver and data, the sampler diagnostics, and a
+posterior summary of the parameters, initial states (`z_init`) and observation
+errors (`sigma`). `summary(fit)` returns the same table as a data frame.
+
+## Diagnostics
+
+The draws work with the posterior and bayesplot packages.
+
+```{r diagnostics, out.width="100%"}
+draws <- as_draws_array(fit)
+pars <- c("alpha", "beta", "gamma", "delta", "sigma[1]", "sigma[2]")
+
+mcmc_trace(draws, pars = pars)
+mcmc_dens_overlay(draws, pars = pars)
+mcmc_pairs(draws, pars = c("alpha", "beta", "gamma", "delta"), off_diag_args = list(size = 0.5))
+```
+
+## Predictions
+
+`plot()` shows the data with the posterior mean of the ODE solution, its
+credible interval and the prediction interval for new observations. By default
+it predicts on a yearly grid; `times` gives a finer one for smooth curves.
+
+```{r plot-fit, out.width="100%"}
+plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
+  ggplot2::labs(x = "Years since 1900", y = "Pelts (thousands)")
+```
+
+`predict()` returns the same numbers as a data frame: at the observation times
+(`type = "fitted"`), on a yearly grid from 1900 (`type = "full"`), or at any
+`times`.
+
+```{r predictions}
+predictions <- predict(fit, type = "full", interval = 0.9)
+head(predictions)
+
+# A finer grid, e.g. for smooth curves
+fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
+```
+
+Predictions run a separate Stan program over the posterior draws, so they need
+no refit. The generated code of both programs is available with
+`odebox_stancode()`:
+
+```{r stan-code}
+odebox_stancode(fit)
+```
+
+# Generate deSolve-Compatible Function
+
+```{r desolve-function}
+# Generate deSolve function for the model
+lv_desolve_fun <- odebox_render_desolve(lv_model, name = "lotka_volterra")
+
+# Parameters and initial state
+lv_params <- c(alpha = 1.0, beta = 0.05, gamma = 0.8, delta = 0.05)
+lv_init <- c(u = 30, v = 4)
+lv_times <- seq(0, 20, by = 0.1)
+
+# Solve the system
+lv_out <- ode(
+  y = lv_init,
+  times = lv_times,
+  func = lv_desolve_fun,
+  parms = lv_params
+)
+
+# Convert output for plotting
+lv_out_df <- as.data.frame(lv_out)
+lv_out_long <- tidyr::pivot_longer(lv_out_df, cols = c("u", "v"), names_to = "species", values_to = "population")
+
+ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = species)) +
+  ggplot2::geom_line(linewidth = 1) +
+  ggplot2::labs(title = "Lotka-Volterra Model (deSolve Solution)",
+       x = "Time",
+       y = "Population",
+       color = "Species") +
+  ggplot2::scale_color_brewer(palette = "Set1") +
+  ggplot2::theme_minimal() +
+  ggplot2::theme(legend.position = "bottom")
+```
+
+# Summary
+
+This vignette specified a Lotka-Volterra model with odebox, fitted it with `odebox_fit()`, checked the sampler with bayesplot, and summarised the fit with `plot()` and `predict()`. The same model definition also runs in deSolve through `odebox_render_desolve()`.
+
+# References
+
+Carpenter, B. (2018). Predator-Prey Population Dynamics: the Lotka-Volterra model in Stan. *Stan Case Studies*, 6(1). https://mc-stan.org/learn-stan/case-studies/lotka-volterra-predator-prey.html
+
+Howard, P. (2009). Modeling basics. Lecture Notes for Math 442, Texas A&M University. https://people.tamu.edu/~phoward/m442/modbasics.pdf

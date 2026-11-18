@@ -1,0 +1,465 @@
+---
+title: "Wheat Phenology Model with Temperature Forcing"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Wheat Phenology Model with Temperature Forcing}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5,
+  fig.path = "figures/wheat-phenology-modelling-",
+  out.width = "100%",
+  dpi = 96
+)
+```
+
+# Introduction
+
+This vignette demonstrates how to specify and fit a wheat phenological development model with temperature forcing using odebox and Stan. The workflow covers model specification, data simulation, fitting, and visualization.
+
+## Model Description
+
+The model captures three key aspects of wheat development: thermal time accumulation, head count development, and green area index dynamics. The system is described by three coupled differential equations:
+
+### State Variables and Equations
+
+**1. Thermal Time Accumulation:**
+$$\frac{dTT}{dt} = T_{avg}(t) \cdot S_{switch}\left(\frac{T_{avg}(t) + 273.15}{T_{base} + 273.15}\right)$$
+
+**2. Head Count Development:**
+$$\frac{dCount}{dt} = \max\left(0, r \cdot \frac{dTT}{dt} \cdot Count \cdot \log\left(\frac{maxcount}{Count}\right) \cdot S_{switch}\left(\frac{TT}{TTL}\right)\right)$$
+
+**3. Green Area Index (GAI):**
+$$\frac{dGAI}{dt} = \alpha \cdot \frac{dTT}{dt} \cdot GAI \cdot e^{-K \cdot GAI} \cdot \left(1 - S_{switch}\left(\frac{TT}{TTL}\right)\right) - GAI \cdot senrate \cdot \frac{dTT}{dt} \cdot S_{switch}\left(\frac{TT}{TTL}\right)$$
+
+Where $S_{switch}(x, \text{threshold}) = \frac{1}{1 + e^{-100 \cdot (x/\text{threshold} - 1)}}$ is a smooth switching function.
+
+### Variables and Parameters
+
+**State Variables:**
+
+- $TT(t)$ = Accumulated thermal time [°C·day]
+- $Count(t)$ = Head count [heads/m²]
+- $GAI(t)$ = Green area index [m²/m²]
+
+**Forcing Variable:**
+
+- $T_{avg}(t)$ = Daily average temperature [°C]
+
+**Parameters:**
+
+- $T_{base}$ = Base temperature [°C]
+- $r$ = Head count growth rate [1/°C·day]
+- $maxcount$ = Maximum head count [heads/m²]
+- $TTL$ = Thermal time at leaf expansion end [°C·day]
+- $\alpha$ = GAI growth rate [1/°C·day]
+- $K$ = Light extinction coefficient [m²/m²]
+- $senrate$ = Senescence rate [1/°C·day]
+
+The model uses appropriate likelihood distributions for each state variable:
+
+- **Thermal Time**: Normal distribution (continuous accumulated temperature)
+- **Head Count**: Normal distribution (counts averaged over the sampled area)
+- **GAI**: Normal distribution (continuous area measurement)
+
+# Load Required Packages
+
+```{r setup}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(tibble)
+library(patchwork)
+library(bayesplot)
+library(posterior)
+library(odebox)
+```
+
+# Simulate Synthetic Data
+
+```{r generate-data}
+# For demonstration purposes, we'll create synthetic wheat phenology data
+set.seed(42)
+
+# Generate synthetic temperature data for a growing season (200 days)
+days_full <- 1:200
+N_full <- length(days_full)
+
+generate_temperature <- function(days) {
+  # Simulate seasonal temperature pattern
+  base_temp <- 15
+  seasonal_amplitude <- 10
+  daily_noise <- 3
+  
+  temp_pattern <- base_temp + seasonal_amplitude * sin(2 * pi * (days - 50) / 365) + 
+                  rnorm(length(days), 0, daily_noise)
+  
+  tibble::tibble(dae = days, Tavg = pmax(0, temp_pattern))
+}
+
+temperature_data <- generate_temperature(days_full)
+
+# Simulate wheat phenology observations
+simulate_wheat_phenology <- function(temperature_data) {
+  # True parameter values for simulation
+  true_params <- list(
+    Tbase = 0,
+    r = 0.05,
+    maxcount = 40,
+    TTL = 1000,
+    Alpha = 0.006,
+    K = 0.6,
+    senrate = 0.001
+  )
+  
+  # Initialize state variables
+  TT_full <- numeric(N_full)
+  Count_full <- numeric(N_full) 
+  GAI_full <- numeric(N_full)
+  
+  # Initial conditions
+  TT_full[1] <- 0
+  Count_full[1] <- 0.1
+  GAI_full[1] <- 0.01
+  
+  dt <- 1  # Daily time step
+  
+  # Simple Euler integration for demonstration
+  for (i in 2:N_full) {
+    T_curr <- temperature_data$Tavg[i-1]
+    
+    # Temperature switch
+    temp_switch <- 1 / (1 + exp(-100 * ((T_curr + 273.15) / (true_params$Tbase + 273.15) - 1)))
+    
+    # Thermal time accumulation
+    dTT_dt <- T_curr * temp_switch
+    TT_full[i] <- TT_full[i-1] + dt * dTT_dt
+    
+    # Thermal time switch for reproductive phase
+    tt_switch <- 1 / (1 + exp(-100 * (TT_full[i-1] / true_params$TTL - 1)))
+    
+    # Head count development (Gompertz growth, as in the model below)
+    dCount_dt <- max(0, true_params$r * dTT_dt * Count_full[i-1] *
+                        log(true_params$maxcount / Count_full[i-1]) * tt_switch)
+    Count_full[i] <- Count_full[i-1] + dt * dCount_dt
+    
+    # GAI development and senescence
+    growth_term <- true_params$Alpha * dTT_dt * GAI_full[i-1] * 
+                   exp(-true_params$K * GAI_full[i-1]) * (1 - tt_switch)
+    senescence_term <- GAI_full[i-1] * true_params$senrate * dTT_dt * tt_switch
+    
+    dGAI_dt <- growth_term - senescence_term
+    GAI_full[i] <- GAI_full[i-1] + dt * dGAI_dt
+  }
+  
+  # Sample observations every 10 days with noise
+  obs_days <- seq(10, 200, by = 10)
+  
+  observations <- tibble::tibble(
+    dae = obs_days,
+    TT = TT_full[obs_days] + rnorm(length(obs_days), 0, 20),
+    Count = pmax(0, round(Count_full[obs_days] * exp(rnorm(length(obs_days), 0, 0.1)))),
+    GAI = pmax(0.001, GAI_full[obs_days] * exp(rnorm(length(obs_days), 0, 0.08)))
+  )
+  
+  full_simulation <- tibble::tibble(
+    dae = days_full,
+    TT_true = TT_full,
+    Count_true = Count_full,
+    GAI_true = GAI_full
+  )
+  
+  list(
+    observations = observations,
+    full_simulation = full_simulation,
+    forcing_data = temperature_data
+  )
+}
+
+wheat_data <- simulate_wheat_phenology(temperature_data)
+
+```
+
+# Visualize Data
+
+```{r plot-synthetic-data, fig.height=10, out.width="100%"}
+# Temperature plot
+temp_plot <- ggplot2::ggplot(wheat_data$forcing_data, ggplot2::aes(x = dae, y = Tavg)) +
+  ggplot2::geom_line(color = "red", alpha = 0.7) +
+  ggplot2::labs(title = "Daily Average Temperature",
+       x = "Days after emergence", 
+       y = "Temperature (°C)") +
+  ggplot2::theme_minimal()
+
+# Phenological variables plot
+pheno_data_long <- wheat_data$observations %>%
+  tidyr::pivot_longer(cols = c(TT, Count, GAI),
+                     names_to = "variable", 
+                     values_to = "value") %>%
+  dplyr::mutate(variable_label = dplyr::case_when(
+    variable == "TT" ~ "Thermal Time (°C·day)",
+    variable == "Count" ~ "Head Count (heads/m²)",
+    variable == "GAI" ~ "Green Area Index (m²/m²)"
+  ))
+
+pheno_plot <- ggplot2::ggplot(pheno_data_long, ggplot2::aes(x = dae, y = value, color = variable)) +
+  ggplot2::geom_point(size = 1.5) +
+  ggplot2::geom_line() +
+  ggplot2::facet_wrap(~ variable_label, scales = "free_y", ncol = 1) +
+  ggplot2::labs(title = "Wheat Phenological Development",
+       x = "Days after emergence",
+       y = "Value") +
+  ggplot2::theme_minimal() +
+  ggplot2::theme(legend.position = "none")
+
+temp_plot / pheno_plot
+```
+
+# Model Specification
+
+## Define Custom Function
+
+We first define a smooth switching function to control transitions in the model:
+
+```{r define-function}
+# Define a smooth switching function for model transitions
+ratio_switch <- odebox_create_function(
+  name = "ratio_switch",
+  definition = "Generic ratio-based switching function",
+  signature = "real ratio_switch(real x, real threshold, real steepness)",
+  body = "return inv_logit(steepness * (x/threshold - 1));"
+)
+```
+
+## Define Forcing Variable
+
+```{r define-forcing}
+# Define temperature forcing
+temperature_forcing <- odebox_create_forcing(
+  name = "Tavg",
+  definition = "Daily average temperature",
+  units = "°C"
+)
+```
+
+## Define State Variables
+
+```{r define-states}
+# Define thermal time state variable
+thermal_time_state <- odebox_create_state(
+  name = "TT",
+  definition = "Accumulated thermal time", 
+  units = "°C·day",
+  equation = ~ Tavg * ratio_switch(Tavg + 273.15, Tbase + 273.15, 100)
+)
+
+# Define head count state variable
+head_count_state <- odebox_create_state(
+  name = "Count",
+  definition = "Head count starting at TTL",
+  units = "heads/m²",
+  equation = ~ fmax(0, r * d(TT) * Count * log(maxcount/Count) * ratio_switch(TT, TTL, 100))
+)
+
+# Define green area index state variable
+gai_state <- odebox_create_state(
+  name = "GAI", 
+  definition = "Green area index",
+  units = "m²/m²",
+  equation = ~ Alpha * d(TT) * GAI * exp(-K * GAI) * (1 - ratio_switch(TT, TTL, 100)) - GAI * senrate * d(TT) * ratio_switch(TT, TTL, 100)
+)
+
+# Combine states
+wheat_states <- list(thermal_time_state, head_count_state, gai_state)
+```
+
+## Specify Model Parameters
+
+```{r define-parameters}
+# Base temperature parameter
+Tbase_param <- odebox_create_parameter(
+  name = "Tbase",
+  definition = "Base temperature for development",
+  units = "°C",
+  prior = "normal(0, 5)",
+  constraints = "<lower=-2>"
+)
+
+# Head count growth rate
+r_param <- odebox_create_parameter(
+  name = "r", 
+  definition = "Head count logistic growth rate",
+  units = "1/(°C·day)",
+  prior = "normal(0.05, 1)",
+  constraints = "<lower=0>"
+)
+
+# Maximum head count
+maxcount_param <- odebox_create_parameter(
+  name = "maxcount",
+  definition = "Carrying capacity for head count", 
+  units = "heads/m²",
+  prior = "uniform(20, 60)",
+  constraints = "<lower=20, upper=60>"
+)
+
+# Thermal time at leaf expansion end
+TTL_param <- odebox_create_parameter(
+  name = "TTL",
+  definition = "Thermal time at end of leaf expansion",
+  units = "°C·day", 
+  prior = "uniform(800, 1300)",
+  constraints = "<lower=800, upper=1300>"
+)
+
+# GAI growth rate
+Alpha_param <- odebox_create_parameter(
+  name = "Alpha",
+  definition = "Green area index growth rate",
+  units = "1/(°C·day)",
+  prior = "normal(0.006, 0.05)", 
+  constraints = "<lower=0>"
+)
+
+# Light extinction coefficient
+K_param <- odebox_create_parameter(
+  name = "K",
+  definition = "Light extinction coefficient",
+  units = "m²/m²",
+  prior = "normal(0.6, 0.1)",
+  constraints = "<lower=0>"
+)
+
+# Senescence rate
+senrate_param <- odebox_create_parameter(
+  name = "senrate",
+  definition = "Senescence rate",
+  units = "1/(°C·day)", 
+  prior = "normal(0.001, 0.01)",
+  constraints = "<lower=0>"
+)
+
+wheat_params <- list(Tbase_param, r_param, maxcount_param, TTL_param, 
+                     Alpha_param, K_param, senrate_param)
+```
+
+## Assemble Model Object
+
+```{r create-model}
+# Create the complete wheat phenology model with temperature forcing and custom functions
+wheat_model <- odebox_create_model(
+  name = "wheat_phenology_ode",
+  state = wheat_states,
+  parms = wheat_params,
+  forcing = list(temperature_forcing),
+  functions = list(ratio_switch)
+)
+```
+
+## Create Solver and Specify Likelihood
+
+We use a fixed-step Euler solver with half-day steps. The head-count equation
+changes quickly when the growth rate `r` is large, and one-day steps can then
+overshoot `maxcount` during warm-up.
+
+```{r create-solver-likelihood}
+wheat_solver <- odebox_ode_euler(dt = 0.5)
+
+# Define state-specific likelihood for all three variables
+wheat_likelihood <- odebox_create_likelihood(
+  states = list(
+    TT = list(
+      distribution = "normal",
+      link = "identity",
+      error_prior = "normal(0, 50)",
+      init_prior = "normal(0, 10)"
+    ),
+    Count = list(
+      distribution = "normal",
+      link = "identity",
+      error_prior = "normal(0, 1)",
+      init_prior = "normal(0, 1)"
+    ),
+    GAI = list(
+      distribution = "normal",
+      link = "identity",
+      error_prior = "normal(0, 0.5)",
+      init_prior = "normal(0.01, 0.01)"
+    )
+  )
+)
+```
+
+# Fit the Model
+
+The simulation starts at emergence (day 1), so `t0 = 1` and the initial
+conditions are the values at emergence.
+
+```{r fit-model}
+wheat_fit <- odebox_fit(
+  wheat_model, wheat_likelihood, wheat_solver,
+  data = wheat_data$observations,
+  time = "dae",
+  initial_conditions = c(TT = 0, Count = 0.1, GAI = 0.01),
+  forcing = wheat_data$forcing_data,
+  t0 = 1,
+  chains = 4,
+  parallel_chains = 4,
+  iter_warmup = 1000,
+  iter_sampling = 1000,
+  seed = 123,
+  refresh = 0,
+  show_messages = FALSE,
+  show_exceptions = FALSE
+)
+
+wheat_fit
+```
+
+## Diagnostics
+
+```{r diagnostics, fig.height=6, out.width="100%"}
+draws <- as_draws_array(wheat_fit)
+pars <- c("Tbase", "r", "maxcount", "TTL", "Alpha", "K", "senrate")
+
+mcmc_trace(draws, pars = pars)
+mcmc_dens_overlay(draws, pars = pars)
+```
+
+## Predictions
+
+```{r plot-results, fig.height=8, out.width="100%"}
+# plot() titles each panel "definition (name)"; label the true values the same way
+state_labels <- vapply(wheat_model$state, function(s) paste0(s$definition, " (", s$name, ")"), "")
+
+true_long <- wheat_data$full_simulation %>%
+  tidyr::pivot_longer(-dae, names_to = "state", values_to = "value") %>%
+  dplyr::mutate(state = factor(sub("_true$", "", state), levels = c("TT", "Count", "GAI"),
+                               labels = state_labels))
+
+plot(wheat_fit, interval = 0.95) +
+  ggplot2::geom_line(data = true_long, ggplot2::aes(x = dae, y = value),
+                     linetype = "dashed", colour = "grey40") +
+  ggplot2::facet_wrap(~state, scales = "free_y", ncol = 1) +
+  ggplot2::labs(x = "Days after emergence",
+                subtitle = "Dashed: true values used to simulate the data")
+```
+
+The daily predictions are available as a data frame:
+
+```{r predictions}
+predictions <- predict(wheat_fit, type = "full", interval = 0.95)
+head(predictions)
+```
+
+# Summary
+
+This vignette fitted a three-state wheat phenology model driven by daily temperature, with a custom Stan function and rates that depend on other states' rates through `d(TT)`, using `odebox_fit()`, `plot()` and `predict()`.
