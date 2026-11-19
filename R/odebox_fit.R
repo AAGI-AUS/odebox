@@ -375,15 +375,16 @@ plot.odebox_fit <- function(x, type = "full", interval = 0.9, ...) {
     value = as.numeric(y)
   )
 
-  blue <- "#2a78d6"
+  pal <- odebox_pal
   pct <- paste0(round(100 * interval), "%")
   ggplot2::ggplot(pred, ggplot2::aes(x = .data$time)) +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = .data$pred_lower, ymax = .data$pred_upper),
-                         fill = blue, alpha = 0.15) +
+                         fill = pal[["peach"]], alpha = 0.35) +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = .data$lower, ymax = .data$upper),
-                         fill = blue, alpha = 0.35) +
-    ggplot2::geom_line(ggplot2::aes(y = .data$mean), colour = blue, linewidth = 0.7) +
-    ggplot2::geom_point(data = obs, ggplot2::aes(y = .data$value), size = 1.4, colour = "#0b0b0b") +
+                         fill = pal[["coral"]], alpha = 0.4) +
+    ggplot2::geom_line(ggplot2::aes(y = .data$mean), colour = pal[["coral"]], linewidth = 0.8) +
+    ggplot2::geom_point(data = obs, ggplot2::aes(y = .data$value), size = 1.4,
+                        colour = pal[["ink"]]) +
     ggplot2::facet_wrap(~state, scales = "free_y") +
     ggplot2::labs(
       x = x$time, y = NULL,
@@ -391,10 +392,7 @@ plot.odebox_fit <- function(x, type = "full", interval = 0.9, ...) {
                        " credible interval.\nLight band: ", pct,
                        " prediction interval for new observations.")
     ) +
-    ggplot2::theme_minimal() +
-    ggplot2::theme(strip.text = ggplot2::element_text(face = "bold", hjust = 0),
-                   plot.caption = ggplot2::element_text(hjust = 0),
-                   plot.caption.position = "plot")
+    odebox_theme()
 }
 
 #' Stan code of an odebox fit

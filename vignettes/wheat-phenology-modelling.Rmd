@@ -72,6 +72,8 @@ library(posterior)
 library(odebox)
 ```
 
+
+
 # Simulate synthetic data
 
 
@@ -184,11 +186,10 @@ wheat_data <- simulate_wheat_phenology(temperature_data)
 ``` r
 # Temperature plot
 temp_plot <- ggplot2::ggplot(wheat_data$forcing_data, ggplot2::aes(x = dae, y = Tavg)) +
-  ggplot2::geom_line(color = "red", alpha = 0.7) +
+  ggplot2::geom_line(colour = "#A8998C", linewidth = 0.6) +
   ggplot2::labs(title = "Daily mean temperature",
-       x = "Days after emergence", 
-       y = "Temperature (°C)") +
-  ggplot2::theme_minimal()
+       x = "Days after emergence",
+       y = "Temperature (°C)")
 
 # Phenological variables plot
 pheno_data_long <- wheat_data$observations %>%
@@ -201,15 +202,13 @@ pheno_data_long <- wheat_data$observations %>%
     variable == "GAI" ~ "Green area index (m²/m²)"
   ))
 
-pheno_plot <- ggplot2::ggplot(pheno_data_long, ggplot2::aes(x = dae, y = value, color = variable)) +
-  ggplot2::geom_point(size = 1.5) +
-  ggplot2::geom_line() +
+pheno_plot <- ggplot2::ggplot(pheno_data_long, ggplot2::aes(x = dae, y = value)) +
+  ggplot2::geom_line(colour = "#2E4D50", linewidth = 0.4) +
+  ggplot2::geom_point(colour = "#2E4D50", size = 1.5) +
   ggplot2::facet_wrap(~ variable_label, scales = "free_y", ncol = 1) +
   ggplot2::labs(title = "Wheat development",
        x = "Days after emergence",
-       y = "Value") +
-  ggplot2::theme_minimal() +
-  ggplot2::theme(legend.position = "none")
+       y = "Value")
 
 temp_plot / pheno_plot
 ```
@@ -432,24 +431,24 @@ wheat_fit
 #>   Solver:      ode_euler(dt=0.5)
 #>   Data:        20 observation times after t0 = 1
 #>   Sampling:    4 chains, 4000 draws
-#>   Diagnostics: 0 divergent transitions, max R-hat 1
+#>   Diagnostics: 0 divergent transitions, max R-hat 1.01
 #> 
 #> # A tibble: 13 × 8
 #>    variable       mean         sd         q5        q95  rhat ess_bulk ess_tail
 #>    <chr>         <dbl>      <dbl>      <dbl>      <dbl> <dbl>    <dbl>    <dbl>
-#>  1 Tbase       1.33     0.999      -0.470       2.81     1.00    1763.    1114.
-#>  2 r           0.0244   0.0129      0.0129      0.0476   1.00    1829.    1471.
-#>  3 maxcount   39.9      0.715      38.8        41.1      1.00    3483.    2362.
-#>  4 TTL       993.      15.2       969.       1019.       1.00    2429.    2111.
-#>  5 Alpha       0.00609  0.000442    0.00539     0.00686  1.00    1972.    1986.
-#>  6 K           0.638    0.0947      0.481       0.793    1.00    2194.    2384.
-#>  7 senrate     0.00104  0.0000332   0.000992    0.00110  1.00    2810.    2379.
-#>  8 z_init[1]   5.19     4.28        0.349      13.5      1.00    1905.    1684.
-#>  9 z_init[2]   0.498    0.373       0.0383      1.21     1.00    2139.    1331.
-#> 10 z_init[3]   0.0111   0.00311     0.00652     0.0166   1.00    2091.    1914.
-#> 11 sigma[1]   23.8      4.17       18.1        31.6      1.00    3615.    2613.
-#> 12 sigma[2]    2.44     0.320       1.97        3.01     1.00    3707.    3103.
-#> 13 sigma[3]    0.0308   0.00576     0.0230      0.0415   1.00    2542.    2245.
+#>  1 Tbase       1.30     1.05       -0.599       2.83    1.00     1677.     779.
+#>  2 r           0.0273   0.0206      0.0131      0.0616  1.00     1145.     791.
+#>  3 maxcount   39.9      0.772      38.7        41.1     1.00     2797.    1475.
+#>  4 TTL       995.      16.8       970.       1025.      1.00     1373.     864.
+#>  5 Alpha       0.00607  0.000435    0.00538     0.00681 1.00     1673.    2130.
+#>  6 K           0.641    0.0988      0.479       0.801   1.00     2062.    1903.
+#>  7 senrate     0.00104  0.0000354   0.000988    0.00110 1.000    3431.    2093.
+#>  8 z_init[1]   5.21     4.42        0.261      14.0     1.00     1859.    1266.
+#>  9 z_init[2]   0.497    0.377       0.0349      1.20    1.01     1823.    1140.
+#> 10 z_init[3]   0.0112   0.00313     0.00675     0.0168  1.00     1630.    2067.
+#> 11 sigma[1]   23.9      4.03       18.2        31.2     1.00     3309.    2342.
+#> 12 sigma[2]    2.46     0.323       1.97        3.03    1.00     3751.    2820.
+#> 13 sigma[3]    0.0313   0.00606     0.0231      0.0422  1.00     2136.    2072.
 ```
 
 ## Diagnostics
@@ -490,7 +489,7 @@ true_long <- wheat_data$full_simulation %>%
 
 plot(wheat_fit, interval = 0.95) +
   ggplot2::geom_line(data = true_long, ggplot2::aes(x = dae, y = value),
-                     linetype = "dashed", colour = "grey40") +
+                     linetype = "dashed", colour = "#4D4D4D") +
   ggplot2::facet_wrap(~state, scales = "free_y", ncol = 1) +
   ggplot2::labs(x = "Days after emergence",
                 subtitle = "Dashed: true values used to simulate the data")
@@ -507,13 +506,13 @@ The daily predictions are available as a data frame:
 ``` r
 predictions <- predict(wheat_fit, type = "full", interval = 0.95)
 head(predictions)
-#>   dae state      mean      lower    upper  pred_lower pred_upper
-#> 1   1    TT  5.187322  0.1819409 16.16219 -43.3441543   53.44999
-#> 2   2    TT 14.979789 10.0493204 25.71375 -35.3252821   62.42636
-#> 3   3    TT 20.790885 15.9574185 31.11338 -26.8600874   69.72786
-#> 4   4    TT 29.338727 24.5153838 39.35222 -19.2287400   78.71495
-#> 5   5    TT 38.508542 33.6897685 48.21392  -9.9118951   86.53384
-#> 6   6    TT 46.809626 41.9726050 56.28538  -0.3039127   95.12696
+#>   dae state      mean     lower    upper  pred_lower pred_upper
+#> 1   1    TT  5.208282  0.142582 16.06445 -42.4555993   53.53931
+#> 2   2    TT 15.003671 10.042640 25.51670 -36.9930688   65.56749
+#> 3   3    TT 20.820753 15.996668 30.90663 -30.0010592   69.50202
+#> 4   4    TT 29.372276 24.560740 39.12556 -18.9357490   81.23598
+#> 5   5    TT 38.545311 33.727191 48.04694 -13.0365648   86.14280
+#> 6   6    TT 46.850273 42.003699 56.13304   0.4143853   95.74243
 ```
 
 # Summary

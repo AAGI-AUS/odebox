@@ -39,6 +39,10 @@ library(nlme)
 library(odebox)
 ```
 
+```{r theme, include = FALSE}
+source("_theme.R")
+```
+
 # The data
 
 The data are in the `Soybean` dataset of the nlme package. `Variety` is the
@@ -57,15 +61,13 @@ tapply(soy88$Plot, soy88$Variety, function(p) length(unique(p)))
 ```
 
 ```{r plot-data, fig.height=4, fig.cap="Leaf weight follows an S-shaped curve in every plot; plots of both genotypes overlap, and some are still growing at the last sample."}
-variety_colours <- c(F = "#2a78d6", P = "#eb6834")
+variety_colours <- c(F = "#00707A", P = "#F07A5A")
 
 ggplot(soy88, aes(Time, weight, group = Plot, colour = Variety)) +
   geom_line(alpha = 0.6) +
   geom_point(size = 0.8) +
   scale_colour_manual(values = variety_colours) +
-  labs(x = "Days after planting", y = "Leaf weight per plant (g)") +
-  theme_minimal() +
-  theme(legend.position = "top")
+  labs(x = "Days after planting", y = "Leaf weight per plant (g)")
 ```
 
 The curves are S-shaped: slow growth at first, a rapid phase, then a plateau.
@@ -240,9 +242,7 @@ ggplot(estimates, aes(mean, Plot, colour = Variety)) +
   geom_pointrange(aes(xmin = lower, xmax = upper), size = 0.3) +
   facet_wrap(~ parameter, scales = "free_x") +
   scale_colour_manual(values = variety_colours) +
-  labs(x = "Posterior mean and 90% credible interval", y = NULL) +
-  theme_minimal() +
-  theme(legend.position = "top", strip.text = element_text(face = "bold", hjust = 0))
+  labs(x = "Posterior mean and 90% credible interval", y = NULL)
 ```
 
 ```{r rate-range, include = FALSE}

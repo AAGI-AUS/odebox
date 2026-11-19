@@ -67,6 +67,10 @@ library(posterior)
 library(odebox)
 ```
 
+```{r theme, include = FALSE}
+source("_theme.R")
+```
+
 # Simulate synthetic data
 
 ```{r generate-data}
@@ -125,18 +129,16 @@ obs_data <- dplyr::left_join(radiation_data[radiation_data$day %in% obs_days, ],
 
 ```{r plot-synthetic-data, fig.height=6, out.width="100%", fig.cap="Simulated season: biomass (points; dashed, the true curve) rises while radiation is high and declines after day 110 as radiation falls and senescence takes over."}
 radiation_plot <- ggplot2::ggplot(full_data_daily, ggplot2::aes(x = day, y = radiation)) +
-  ggplot2::geom_line(color = "orange", linewidth = 0.7) +
-  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), color = "darkorange", size = 1.5) +
-  ggplot2::labs(title = "Daily solar radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)") +
-  ggplot2::theme_minimal()
+  ggplot2::geom_line(colour = "#A8998C", linewidth = 0.6) +
+  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), colour = "#A8998C", size = 1.5) +
+  ggplot2::labs(title = "Daily solar radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)")
 
 biomass_plot <- ggplot2::ggplot() +
-  ggplot2::geom_line(data = full_data_daily, ggplot2::aes(x = day, y = biomass_true), 
-            color = "forestgreen", alpha = 0.5, linetype = "dashed") +
-  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = biomass), color = "darkgreen", size = 2) +
-  ggplot2::geom_line(data = obs_data, ggplot2::aes(x = day, y = biomass), color = "darkgreen") +
-  ggplot2::labs(title = "Wheat biomass", x = "Day after sowing", y = "Above-ground biomass (g/m²)") +
-  ggplot2::theme_minimal()
+  ggplot2::geom_line(data = full_data_daily, ggplot2::aes(x = day, y = biomass_true),
+                     colour = "#4D4D4D", linetype = "dashed") +
+  ggplot2::geom_line(data = obs_data, ggplot2::aes(x = day, y = biomass), colour = "#2E4D50", linewidth = 0.4) +
+  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = biomass), colour = "#2E4D50", size = 2) +
+  ggplot2::labs(title = "Wheat biomass", x = "Day after sowing", y = "Above-ground biomass (g/m²)")
 
 radiation_plot / biomass_plot
 ```
@@ -276,7 +278,7 @@ interval and the prediction interval for new measurements.
 ```{r plot-results, out.width="100%", fig.cap="The fitted curve follows the true biomass (dashed) closely through growth and senescence; the prediction band covers the scatter of the measurements."}
 plot(wheat_fit, interval = 0.95) +
   ggplot2::geom_line(data = wheat_full, ggplot2::aes(x = day, y = biomass_true),
-                     linetype = "dashed", colour = "grey40") +
+                     linetype = "dashed", colour = "#4D4D4D") +
   ggplot2::labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)",
                 subtitle = "Dashed: true biomass used to simulate the data")
 ```
@@ -299,12 +301,10 @@ scenarios <- dplyr::bind_rows(
 
 ggplot2::ggplot(scenarios, ggplot2::aes(day, mean, colour = season, fill = season)) +
   ggplot2::geom_ribbon(ggplot2::aes(ymin = lower, ymax = upper), alpha = 0.2, colour = NA) +
-  ggplot2::geom_line() +
-  ggplot2::scale_colour_manual(values = c("#2a78d6", "#eb6834"), aesthetics = c("colour", "fill")) +
+  ggplot2::geom_line(linewidth = 0.8) +
+  ggplot2::scale_colour_manual(values = c("#00707A", "#F07A5A"), aesthetics = c("colour", "fill")) +
   ggplot2::labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)", colour = NULL,
-                fill = NULL) +
-  ggplot2::theme_minimal() +
-  ggplot2::theme(legend.position = "top")
+                fill = NULL)
 ```
 
 # Summary

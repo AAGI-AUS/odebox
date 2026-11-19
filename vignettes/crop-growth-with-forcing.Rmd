@@ -56,6 +56,8 @@ library(posterior)
 library(odebox)
 ```
 
+
+
 # Simulate synthetic data
 
 
@@ -116,18 +118,16 @@ obs_data <- dplyr::left_join(radiation_data[radiation_data$day %in% obs_days, ],
 
 ``` r
 radiation_plot <- ggplot2::ggplot(full_data_daily, ggplot2::aes(x = day, y = radiation)) +
-  ggplot2::geom_line(color = "orange", linewidth = 0.7) +
-  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), color = "darkorange", size = 1.5) +
-  ggplot2::labs(title = "Daily solar radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)") +
-  ggplot2::theme_minimal()
+  ggplot2::geom_line(colour = "#A8998C", linewidth = 0.6) +
+  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), colour = "#A8998C", size = 1.5) +
+  ggplot2::labs(title = "Daily solar radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)")
 
 biomass_plot <- ggplot2::ggplot() +
-  ggplot2::geom_line(data = full_data_daily, ggplot2::aes(x = day, y = biomass_true), 
-            color = "forestgreen", alpha = 0.5, linetype = "dashed") +
-  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = biomass), color = "darkgreen", size = 2) +
-  ggplot2::geom_line(data = obs_data, ggplot2::aes(x = day, y = biomass), color = "darkgreen") +
-  ggplot2::labs(title = "Wheat biomass", x = "Day after sowing", y = "Above-ground biomass (g/m²)") +
-  ggplot2::theme_minimal()
+  ggplot2::geom_line(data = full_data_daily, ggplot2::aes(x = day, y = biomass_true),
+                     colour = "#4D4D4D", linetype = "dashed") +
+  ggplot2::geom_line(data = obs_data, ggplot2::aes(x = day, y = biomass), colour = "#2E4D50", linewidth = 0.4) +
+  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = biomass), colour = "#2E4D50", size = 2) +
+  ggplot2::labs(title = "Wheat biomass", x = "Day after sowing", y = "Above-ground biomass (g/m²)")
 
 radiation_plot / biomass_plot
 ```
@@ -269,16 +269,16 @@ wheat_fit
 #>   Solver:      ode_euler(dt=1)
 #>   Data:        21 observation times after t0 = 1
 #>   Sampling:    4 chains, 4000 draws
-#>   Diagnostics: 0 divergent transitions, max R-hat 1
+#>   Diagnostics: 0 divergent transitions, max R-hat 1.01
 #> 
 #> # A tibble: 5 × 8
 #>   variable     mean       sd      q5     q95  rhat ess_bulk ess_tail
 #>   <chr>       <dbl>    <dbl>   <dbl>   <dbl> <dbl>    <dbl>    <dbl>
-#> 1 RUE        1.42    0.0889   1.29    1.58    1.00    1093.    1536.
-#> 2 kappa      0.487   0.0617   0.390   0.591   1.00    1308.    1698.
-#> 3 r          0.0147  0.00114  0.0128  0.0166  1.00    1151.    1497.
-#> 4 z_init[1] 49.3    10.3     33.3    67.1     1.00    1773.    1716.
-#> 5 sigma[1]  41.5     3.98    35.4    48.4     1.00    2371.    2348.
+#> 1 RUE        1.42    0.0878   1.28    1.57    1.01    1129.    1430.
+#> 2 kappa      0.491   0.0624   0.397   0.601   1.00    1180.    1633.
+#> 3 r          0.0146  0.00115  0.0128  0.0166  1.01    1324.    1539.
+#> 4 z_init[1] 48.6    10.3     32.1    65.6     1.00    1875.    1739.
+#> 5 sigma[1]  41.6     4.13    35.2    48.7     1.00    2282.    1987.
 ```
 
 ## Diagnostics
@@ -302,7 +302,7 @@ interval and the prediction interval for new measurements.
 ``` r
 plot(wheat_fit, interval = 0.95) +
   ggplot2::geom_line(data = wheat_full, ggplot2::aes(x = day, y = biomass_true),
-                     linetype = "dashed", colour = "grey40") +
+                     linetype = "dashed", colour = "#4D4D4D") +
   ggplot2::labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)",
                 subtitle = "Dashed: true biomass used to simulate the data")
 ```
@@ -331,12 +331,10 @@ scenarios <- dplyr::bind_rows(
 
 ggplot2::ggplot(scenarios, ggplot2::aes(day, mean, colour = season, fill = season)) +
   ggplot2::geom_ribbon(ggplot2::aes(ymin = lower, ymax = upper), alpha = 0.2, colour = NA) +
-  ggplot2::geom_line() +
-  ggplot2::scale_colour_manual(values = c("#2a78d6", "#eb6834"), aesthetics = c("colour", "fill")) +
+  ggplot2::geom_line(linewidth = 0.8) +
+  ggplot2::scale_colour_manual(values = c("#00707A", "#F07A5A"), aesthetics = c("colour", "fill")) +
   ggplot2::labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)", colour = NULL,
-                fill = NULL) +
-  ggplot2::theme_minimal() +
-  ggplot2::theme(legend.position = "top")
+                fill = NULL)
 ```
 
 <div class="figure">

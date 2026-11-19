@@ -28,6 +28,8 @@ library(nlme)
 library(odebox)
 ```
 
+
+
 # The data
 
 The data are in the `Soybean` dataset of the nlme package. `Variety` is the
@@ -57,15 +59,13 @@ tapply(soy88$Plot, soy88$Variety, function(p) length(unique(p)))
 
 
 ``` r
-variety_colours <- c(F = "#2a78d6", P = "#eb6834")
+variety_colours <- c(F = "#00707A", P = "#F07A5A")
 
 ggplot(soy88, aes(Time, weight, group = Plot, colour = Variety)) +
   geom_line(alpha = 0.6) +
   geom_point(size = 0.8) +
   scale_colour_manual(values = variety_colours) +
-  labs(x = "Days after planting", y = "Leaf weight per plant (g)") +
-  theme_minimal() +
-  theme(legend.position = "top")
+  labs(x = "Days after planting", y = "Leaf weight per plant (g)")
 ```
 
 <div class="figure">
@@ -200,10 +200,10 @@ fit
 #> # A tibble: 4 × 8
 #>   variable    mean      sd      q5    q95  rhat ess_bulk ess_tail
 #>   <chr>      <dbl>   <dbl>   <dbl>  <dbl> <dbl>    <dbl>    <dbl>
-#> 1 r          0.131 0.00796  0.119   0.144  1.00    1141.    1203.
-#> 2 K         17.5   2.30    14.3    21.7    1.00    1412.    1142.
-#> 3 z_init[1]  0.113 0.0160   0.0905  0.139  1.00    1447.    1676.
-#> 4 sigma[1]   0.170 0.0580   0.102   0.283  1.00    1250.    1477.
+#> 1 r          0.131 0.00786  0.118   0.144  1.00    1326.    1770.
+#> 2 K         17.6   2.28    14.4    21.8    1.00    1474.    1310.
+#> 3 z_init[1]  0.114 0.0150   0.0911  0.138  1.00    1459.    1759.
+#> 4 sigma[1]   0.168 0.0549   0.103   0.274  1.00    1326.    1395.
 ```
 
 The printout reports the sampler diagnostics (no divergent transitions and
@@ -233,9 +233,9 @@ leaf weight two weeks after the last sample.
 ``` r
 predict(fit, times = c(77, 84, 91))
 #>   Time state     mean    lower    upper pred_lower pred_upper
-#> 1   77     W 16.68481 13.94344 20.12052   11.92642   23.68378
-#> 2   84     W 17.12463 14.15654 20.90787   12.16984   24.03405
-#> 3   91     W 17.31385 14.26645 21.35350   12.30750   24.30617
+#> 1   77     W 16.78133 14.07210 20.12857   12.02124   23.23752
+#> 2   84     W 17.23475 14.28451 20.99940   12.11965   24.77721
+#> 3   91     W 17.43026 14.38246 21.44252   12.22605   24.75844
 ```
 
 # Fitting every plot
@@ -264,7 +264,7 @@ estimates <- do.call(rbind, lapply(names(fits), function(p) {
              mean = s$mean, lower = s$q5, upper = s$q95, rhat = s$rhat)
 }))
 max(estimates$rhat)
-#> [1] 1.008059
+#> [1] 1.007545
 ```
 
 All chains agree (largest R-hat 1.008). The
@@ -279,9 +279,7 @@ ggplot(estimates, aes(mean, Plot, colour = Variety)) +
   geom_pointrange(aes(xmin = lower, xmax = upper), size = 0.3) +
   facet_wrap(~ parameter, scales = "free_x") +
   scale_colour_manual(values = variety_colours) +
-  labs(x = "Posterior mean and 90% credible interval", y = NULL) +
-  theme_minimal() +
-  theme(legend.position = "top", strip.text = element_text(face = "bold", hjust = 0))
+  labs(x = "Posterior mean and 90% credible interval", y = NULL)
 ```
 
 <div class="figure">
@@ -320,22 +318,22 @@ comparison <- data.frame(
 )
 comparison
 #>      Plot K_odebox K_lower K_upper K_nls
-#> 1  1988F1     17.5    14.3    21.7  20.3
-#> 2  1988F2     19.0    14.4    25.1  19.7
-#> 3  1988F3     22.8    18.7    27.7  23.7
-#> 4  1988F4     18.5    13.9    24.5  15.2
-#> 5  1988F5     18.9    13.0    26.6  30.6
-#> 6  1988F6     20.2    16.7    24.6  23.3
+#> 1  1988F1     17.6    14.4    21.8  20.3
+#> 2  1988F2     18.9    14.2    25.0  19.7
+#> 3  1988F3     22.8    18.8    27.6  23.7
+#> 4  1988F4     18.5    13.9    24.8  15.2
+#> 5  1988F5     18.8    13.0    26.6  30.6
+#> 6  1988F6     20.2    16.6    24.8  23.3
 #> 7  1988F7     19.5    15.0    24.9  19.9
-#> 8  1988F8     21.1    17.8    25.4  22.8
+#> 8  1988F8     21.0    17.7    25.0  22.8
 #> 9  1988P1     18.9    16.5    21.8  17.3
 #> 10 1988P2     24.3    19.1    30.2  36.7
-#> 11 1988P3     22.8    17.9    28.5  24.9
+#> 11 1988P3     22.7    17.9    28.4  24.9
 #> 12 1988P4     19.2    15.1    24.5  24.0
 #> 13 1988P5     18.7    16.5    21.4  17.7
 #> 14 1988P6     23.0    17.6    29.6 163.7
-#> 15 1988P7     23.6    21.1    26.3  27.5
-#> 16 1988P8     21.0    15.5    27.8  28.2
+#> 15 1988P7     23.6    20.9    26.5  27.5
+#> 16 1988P8     21.1    15.6    27.9  28.2
 n_agree <- sum(comparison$K_nls >= comparison$K_lower & comparison$K_nls <= comparison$K_upper)
 p6 <- soy88[soy88$Plot == "1988P6", ]
 p6 <- p6[order(p6$Time), ]
