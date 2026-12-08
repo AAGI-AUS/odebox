@@ -106,10 +106,12 @@ weight_state <- odebox_create_state(
 ## Step 2: the parameters
 
 Each parameter has a prior: what we expect before seeing the data. The
-constraint `<lower=0>` keeps both parameters positive. Leaf weights of about
-20 g at the plateau and a doubling time of about a week in early growth
-($r \approx 0.1$) are typical for soybean, so the priors are centred there and
-are wide enough to let the data decide.
+constraint `<lower=0>` keeps both parameters positive. A doubling time of about
+a week in early growth ($r \approx 0.1$) is typical for soybean, so the prior on
+$r$ is centred there. Leaf weights of about 20 g at the plateau are typical too,
+but the prior on $K$ is deliberately wide (a standard deviation of 50 g): it
+leaves the capacity to the data, as least squares does, so that the comparison
+at the end of this vignette is like for like.
 
 
 ``` r
@@ -125,7 +127,7 @@ capacity <- odebox_create_parameter(
   name = "K",
   definition = "Maximum leaf weight per plant",
   units = "g",
-  prior = "normal(20, 8)",
+  prior = "normal(20, 50)",
   constraints = "<lower=0>"
 )
 ```
@@ -145,10 +147,11 @@ soy_model <- odebox_create_model(
 
 ## Step 4: the likelihood
 
-The likelihood says how the measurements scatter around the growth curve. Leaf
-weights range from 0.03 to 30 g, and their scatter grows with their size, so we
-use a lognormal distribution: the error is a proportion of the weight.
-`error_prior` is the prior on that proportional error.
+The likelihood says how the measurements scatter around the growth curve. We
+use a normal distribution with a constant standard deviation `sigma`, in grams:
+each measurement is the curve plus an error of the same typical size, whatever
+the weight. This is the assumption behind least squares. `error_prior` is the
+prior on `sigma`.
 
 Each curve starts at the first sampling day, from a leaf weight that is
 estimated: the first measurement informs it, with the same measurement error as
@@ -158,9 +161,9 @@ the rest. `init_prior` is the prior on that starting weight.
 ``` r
 soy_likelihood <- odebox_create_likelihood(list(
   W = list(
-    distribution = "lognormal",
-    link = "log",
-    error_prior = "normal(0, 0.5)",
+    distribution = "normal",
+    link = "identity",
+    error_prior = "normal(0, 5)",
     init_prior = "lognormal(log(0.1), 1)"
   )
 ))
@@ -195,21 +198,21 @@ fit
 #>   Solver:      ode_rk45(rel_tol=1e-06, abs_tol=1e-08, max_num_steps=1000)
 #>   Data:        9 observation times after t0 = 14
 #>   Sampling:    4 chains, 4000 draws
-#>   Diagnostics: 0 divergent transitions, max R-hat 1
+#>   Diagnostics: 0 divergent transitions, max R-hat 1.01
 #> 
 #> # A tibble: 4 × 8
 #>   variable    mean      sd      q5    q95  rhat ess_bulk ess_tail
 #>   <chr>      <dbl>   <dbl>   <dbl>  <dbl> <dbl>    <dbl>    <dbl>
-#> 1 r          0.131 0.00786  0.118   0.144  1.00    1326.    1770.
-#> 2 K         17.6   2.28    14.4    21.8    1.00    1474.    1310.
-#> 3 z_init[1]  0.114 0.0150   0.0911  0.138  1.00    1459.    1759.
-#> 4 sigma[1]   0.168 0.0549   0.103   0.274  1.00    1326.    1395.
+#> 1 r          0.107 0.00839  0.0944  0.122  1.01     783.    1304.
+#> 2 K         20.2   0.982   18.7    21.8    1.00     850.    1254.
+#> 3 z_init[1]  0.205 0.0596   0.115   0.307  1.01     836.    1416.
+#> 4 sigma[1]   0.477 0.163    0.293   0.787  1.00     887.    1109.
 ```
 
 The printout reports the sampler diagnostics (no divergent transitions and
 R-hat values of 1 mean the chains agree) and the posterior of each quantity,
 with a 90% credible interval (`q5` to `q95`). `z_init` is the starting weight
-on day 14 and `sigma` the proportional measurement error. `summary(fit)` returns
+on day 14 and `sigma` the measurement error (g). `summary(fit)` returns
 the same table as a data frame.
 
 `plot()` shows the measurements with the fitted curve, its credible interval
@@ -222,8 +225,8 @@ plot(fit) +
 ```
 
 <div class="figure">
-<img src="figures/soybean-growth-plot-one-1.png" alt="Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off at about 17 g." width="100%" />
-<p class="caption">Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off at about 17 g.</p>
+<img src="figures/soybean-growth-plot-one-1.png" alt="Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off near 20 g." width="100%" />
+<p class="caption">Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off near 20 g.</p>
 </div>
 
 `predict()` solves the ODE at any times without refitting: here, the expected
@@ -233,9 +236,9 @@ leaf weight two weeks after the last sample.
 ``` r
 predict(fit, times = c(77, 84, 91))
 #>   Time state     mean    lower    upper pred_lower pred_upper
-#> 1   77     W 16.78133 14.07210 20.12857   12.02124   23.23752
-#> 2   84     W 17.23475 14.28451 20.99940   12.11965   24.77721
-#> 3   91     W 17.43026 14.38246 21.44252   12.22605   24.75844
+#> 1   77     W 17.95167 17.25663 18.60077   16.91530   18.95431
+#> 2   84     W 19.04552 18.05680 20.02997   17.81596   20.30180
+#> 3   91     W 19.62132 18.43135 20.86340   18.23927   21.10597
 ```
 
 # Fitting every plot
@@ -264,10 +267,10 @@ estimates <- do.call(rbind, lapply(names(fits), function(p) {
              mean = s$mean, lower = s$q5, upper = s$q95, rhat = s$rhat)
 }))
 max(estimates$rhat)
-#> [1] 1.007545
+#> [1] 1.012347
 ```
 
-All chains agree (largest R-hat 1.008). The
+All chains agree (largest R-hat 1.012). The
 estimates for each plot, with 90% credible intervals:
 
 
@@ -289,69 +292,203 @@ ggplot(estimates, aes(mean, Plot, colour = Variety)) +
 
 
 
-Growth rates are well determined, between 0.12 and
-0.14 per day. The capacity is less certain, most of all
+Growth rates are well determined, between 0.1 and
+0.15 per day. The capacity is less certain, most of all
 in plots whose plateau the data do not show clearly, such as `1988F5`, which
-has only eight samples: there the prior on $K$ keeps the estimate within
-plausible values, and the wide interval says how little the data tell.
+has only eight samples, and `1988P6`, still rising at the last sample: there
+the wide interval says how little the data tell.
 
 # Comparison with nonlinear least squares
 
 The usual alternative fits the logistic curve to each plot by nonlinear least
 squares, with `nlsList()` and the self-starting `SSlogis()` model of the nlme
-package (Pinheiro and Bates, 2000). That model writes the curve directly as
-`Asym / (1 + exp((xmid - Time) / scal))`, where `Asym` is the capacity $K$ and
-`1 / scal` the growth rate $r$.
+package (Pinheiro and Bates, 2000). The two approaches look different, but here
+they fit the same model under the same assumptions, so they should give nearly
+the same answers. This section checks that they do, and explains the small
+differences that remain.
+
+## The same model, written two ways
+
+`SSlogis()` writes the growth curve directly, as a function of time:
+
+$$W(t) = \frac{\text{Asym}}{1 + \exp\left((\text{xmid} - t) / \text{scal}\right)}$$
+
+This is the solution of the logistic ODE above. odebox never writes it down: it
+solves the ODE numerically. The parameters match one to one:
+
+* `Asym` is the capacity $K$;
+* `1 / scal` is the growth rate $r$;
+* `xmid` is the day when the leaf weight reaches half the capacity, $K/2$. odebox
+  fixes the curve instead by its value on day 14, the estimated starting weight
+  `z_init`.
+
+Both methods therefore fit three curve parameters to the same ten samples of
+each plot. Least squares uses the day-14 sample like any other point; odebox
+uses it to inform `z_init`, with the same measurement error as the rest.
+
+## The same assumptions
+
+Least squares assumes that the errors have a constant standard deviation in
+grams, and puts no limits on the parameters. The odebox model above makes the
+same assumptions: a normal likelihood with a constant `sigma` in grams, and a
+prior on $K$ wide enough to leave it to the data. Only the prior on $r$ still
+adds information; we come back to it below.
 
 
 ``` r
 nls_fits <- nlsList(weight ~ SSlogis(Time, Asym, xmid, scal) | Plot, data = soy88)
 nls_coef <- coef(nls_fits)
 
+r_odebox <- estimates[estimates$parameter == "r: growth rate (1/day)", ]
 K_odebox <- estimates[estimates$parameter == "K: capacity (g)", ]
 comparison <- data.frame(
   Plot = K_odebox$Plot,
-  K_odebox = round(K_odebox$mean, 1),
-  K_lower = round(K_odebox$lower, 1),
-  K_upper = round(K_odebox$upper, 1),
-  K_nls = round(nls_coef[K_odebox$Plot, "Asym"], 1)
+  Variety = K_odebox$Variety,
+  r_odebox = r_odebox$mean,
+  r_nls = 1 / nls_coef[r_odebox$Plot, "scal"],
+  K_odebox = K_odebox$mean,
+  K_lower = K_odebox$lower,
+  K_upper = K_odebox$upper,
+  K_nls = nls_coef[K_odebox$Plot, "Asym"]
 )
-comparison
-#>      Plot K_odebox K_lower K_upper K_nls
-#> 1  1988F1     17.6    14.4    21.8  20.3
-#> 2  1988F2     18.9    14.2    25.0  19.7
-#> 3  1988F3     22.8    18.8    27.6  23.7
-#> 4  1988F4     18.5    13.9    24.8  15.2
-#> 5  1988F5     18.8    13.0    26.6  30.6
-#> 6  1988F6     20.2    16.6    24.8  23.3
-#> 7  1988F7     19.5    15.0    24.9  19.9
-#> 8  1988F8     21.0    17.7    25.0  22.8
-#> 9  1988P1     18.9    16.5    21.8  17.3
-#> 10 1988P2     24.3    19.1    30.2  36.7
-#> 11 1988P3     22.7    17.9    28.4  24.9
-#> 12 1988P4     19.2    15.1    24.5  24.0
-#> 13 1988P5     18.7    16.5    21.4  17.7
-#> 14 1988P6     23.0    17.6    29.6 163.7
-#> 15 1988P7     23.6    20.9    26.5  27.5
-#> 16 1988P8     21.1    15.6    27.9  28.2
-n_agree <- sum(comparison$K_nls >= comparison$K_lower & comparison$K_nls <= comparison$K_upper)
-p6 <- soy88[soy88$Plot == "1988P6", ]
-p6 <- p6[order(p6$Time), ]
-p6_cmp <- comparison[comparison$Plot == "1988P6", ]
+print(comparison[, -2], digits = 3, row.names = FALSE)
+#>    Plot r_odebox  r_nls K_odebox K_lower K_upper K_nls
+#>  1988F1   0.1071 0.1041     20.2    18.7    21.8  20.3
+#>  1988F2   0.1212 0.1190     19.8    18.3    21.5  19.7
+#>  1988F3   0.1311 0.1308     23.9    21.8    26.6  23.7
+#>  1988F4   0.1461 0.1932     16.2    14.2    18.3  15.2
+#>  1988F5   0.0972 0.0888     31.1    21.8    49.4  30.6
+#>  1988F6   0.1040 0.1029     23.3    21.9    24.9  23.3
+#>  1988F7   0.1250 0.1239     20.1    18.0    22.9  19.9
+#>  1988F8   0.1130 0.1111     22.8    20.8    25.4  22.8
+#>  1988P1   0.1537 0.1572     17.4    16.4    18.5  17.3
+#>  1988P2   0.1082 0.0839     34.0    23.0    57.8  36.7
+#>  1988P3   0.1263 0.1203     24.9    21.5    29.5  24.9
+#>  1988P4   0.1153 0.0851     22.5    16.7    32.7  24.0
+#>  1988P5   0.1451 0.1469     17.8    16.9    18.8  17.7
+#>  1988P6   0.1059 0.0558     41.4    21.6    85.9 163.7
+#>  1988P7   0.0997 0.0983     27.4    25.5    29.3  27.5
+#>  1988P8   0.0981 0.0913     27.7    23.2    33.9  28.2
 ```
 
-For 11 of the 16 plots, the least-squares capacity lies within the
-odebox credible interval. Where they differ, a few late samples drive the
-least-squares fit. In plot `1988P6`, the last sample doubled in one week, from
-14.4 to 30.3 g; least squares
-follows that jump and puts the capacity at 163.7 g, far beyond any
-other plot. odebox gives 23 g, with an interval of
-17.6 to 29.6 g: the prior and the proportional
-error keep one sample from dominating, and the interval shows the uncertainty
-that remains. The two fits also
-weigh the data differently: least squares assumes a constant error in grams, so
-the large late weights dominate, whereas the lognormal likelihood treats errors
-as proportions.
+
+
+The capacities are close. For 15 of the 16 plots, the
+least-squares capacity lies within the odebox 90% credible interval. Leaving
+out plot `1988P6`, discussed below, the capacities differ by
+0.14 g in the median plot and by less than 0.5 g in
+11 of the other 15 plots.
+
+The growth rates agree to within 0.01 per day in 12 plots.
+The exceptions, `1988F4`, `1988P2`, `1988P4`, `1988P6`, are the
+plots where least squares gives the most extreme rates, from
+0.056 to 0.193 per
+day. Here the assumptions are not quite the same: the prior on $r$, centred at
+0.12 with a standard deviation of 0.05, pulls these rates towards typical values,
+whereas least squares has no prior. In plots whose plateau is unclear, a lower
+rate can also be traded for a higher capacity with almost the same fit, so the
+data say little about either.
+
+
+``` r
+comparison_long <- rbind(
+  data.frame(Plot = comparison$Plot, Variety = comparison$Variety,
+             parameter = "r: growth rate (1/day)",
+             nls = comparison$r_nls, odebox = comparison$r_odebox),
+  data.frame(Plot = others$Plot, Variety = others$Variety,
+             parameter = "K: capacity (g)",
+             nls = others$K_nls, odebox = others$K_odebox)
+)
+comparison_long$parameter <- factor(comparison_long$parameter,
+                                    levels = c("r: growth rate (1/day)", "K: capacity (g)"))
+
+ggplot(comparison_long, aes(nls, odebox, colour = Variety)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = "#4D4D4D") +
+  geom_point(size = 2) +
+  facet_wrap(~ parameter, scales = "free") +
+  scale_colour_manual(values = variety_colours) +
+  labs(x = "nlsList estimate", y = "odebox posterior mean")
+```
+
+<div class="figure">
+<img src="figures/soybean-growth-plot-comparison-1.png" alt="With the same assumptions, odebox and least squares give nearly the same capacity in every plot, on the dashed 1:1 line. Growth rates agree too, except in the few plots where least squares gives extreme rates and the prior on r pulls the odebox estimate towards typical values. Plot 1988P6 is left out of the capacity panel; its least-squares capacity is far off the scale." width="100%" />
+<p class="caption">With the same assumptions, odebox and least squares give nearly the same capacity in every plot, on the dashed 1:1 line. Growth rates agree too, except in the few plots where least squares gives extreme rates and the prior on r pulls the odebox estimate towards typical values. Plot 1988P6 is left out of the capacity panel; its least-squares capacity is far off the scale.</p>
+</div>
+
+## Why the numbers are not identical
+
+Apart from the prior on $r$, the small differences come from what each method
+reports, not from the model.
+Least squares reports the single best-fitting curve. odebox reports the
+posterior mean: the average over all curves compatible with the data. When the
+data pin a parameter down, its posterior is narrow and symmetric, and the
+average sits on the best fit. When they do not, the posterior is skewed, and the
+average moves away from the best fit. The largest difference outside plot
+`1988P6` is in plot 1988P2, which also has one of the widest intervals for
+$K$. odebox also estimates `sigma` and `z_init` along with $r$ and $K$, and
+averages over their uncertainty.
+
+## Where the data cannot decide
+
+
+
+Plot `1988P6` is the exception. It is still rising at the last sample: its leaf
+weight doubled in the final week, from 14.4 to
+30.3 g, so the data do not show where it levels off. Least
+squares still returns one curve, with a capacity of 164 g,
+far beyond any other plot. odebox gives a posterior mean of
+41 g, with a 90% interval from
+21.6 to 85.9 g: it reports that
+the plateau is not known. Compare plot `1988P5`, whose plateau the data show
+clearly: there the two capacities are 17.8 and
+17.7 g.
+
+The figure extends both fits beyond the last sample, to day 100, with
+`predict()` for odebox and the `SSlogis()` formula for least squares.
+
+
+``` r
+two_plots <- c("1988P5", "1988P6")
+times <- seq(15, 100, by = 0.5)
+
+odebox_curves <- do.call(rbind, lapply(two_plots, function(p) {
+  data.frame(Plot = p, predict(fits[[p]], times = times))
+}))
+nls_curves <- do.call(rbind, lapply(two_plots, function(p) {
+  cf <- nls_coef[p, ]
+  data.frame(Plot = p, Time = times,
+             weight = cf$Asym / (1 + exp((cf$xmid - times) / cf$scal)))
+}))
+
+ggplot(odebox_curves, aes(Time)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), fill = "#F07A5A", alpha = 0.3) +
+  geom_line(aes(y = mean, colour = "odebox posterior mean"), linewidth = 0.9) +
+  geom_line(data = nls_curves, aes(y = weight, colour = "nlsList"),
+            linetype = "dashed", linewidth = 0.7) +
+  geom_point(data = soy88[soy88$Plot %in% two_plots, ], aes(y = weight),
+             colour = "#2E4D50") +
+  geom_vline(xintercept = 77, colour = "#A8998C", linetype = "dotted") +
+  facet_wrap(~ Plot) +
+  scale_colour_manual(values = c("odebox posterior mean" = "#F07A5A", nlsList = "#2E4D50")) +
+  coord_cartesian(ylim = c(0, 50)) +
+  labs(x = "Days after planting", y = "Leaf weight per plant (g)")
+```
+
+<div class="figure">
+<img src="figures/soybean-growth-plot-p5-p6-1.png" alt="Plot 1988P5 levels off within the data, and the two fits agree. Plot 1988P6 is still rising at day 77: least squares follows the last jump to a single high plateau, while the odebox interval widens to show that the plateau is unknown. Dotted line: the last sample (day 77). The y-axis is cut at 50 g." width="100%" />
+<p class="caption">Plot 1988P5 levels off within the data, and the two fits agree. Plot 1988P6 is still rising at day 77: least squares follows the last jump to a single high plateau, while the odebox interval widens to show that the plateau is unknown. Dotted line: the last sample (day 77). The y-axis is cut at 50 g.</p>
+</div>
+
+## Different assumptions, different answers
+
+The agreement depends on the assumptions, not only on the equation. A
+lognormal likelihood, for instance, treats errors as a proportion of the
+weight. It gives less weight to the large late measurements that set the
+plateau, so it estimates lower capacities than least squares. An informative
+prior on $K$ pulls the estimates towards its centre in plots whose plateau the
+data do not show. Neither choice is wrong, but each answers a slightly
+different question. When odebox and least squares disagree, compare the
+assumptions before the methods.
 
 # Next: fitting plots together
 
