@@ -23,44 +23,67 @@ knitr::opts_chunk$set(
 
 # Introduction
 
-This vignette demonstrates how to specify and fit a crop growth model with time-varying environmental forcing using odebox and Stan. The workflow covers model specification, data simulation, fitting, and visualization.
+This vignette fits a crop growth model driven by daily weather. The weather
+enters the ODE as a forcing: a time series that the rate equation reads at each
+time step, but that the model does not predict. Once the model is fitted, the
+same posterior can predict growth under other weather without refitting.
+
+The example is a synthetic wheat season in southern Australia, sown in mid-May
+and maturing in mid-October, with weekly measurements of above-ground biomass.
 
 ## Model description
 
-The model is based on radiation use efficiency (RUE) and incorporates daily solar radiation as a forcing variable. The crop biomass dynamics are described by:
+The model is based on radiation use efficiency (RUE): the crop turns the solar
+radiation its canopy intercepts into biomass at a constant rate. The canopy
+grows with the biomass, and from late in the season it senesces, so it
+intercepts less light:
 
 $$
 \begin{aligned}
-\dfrac{dB}{dt} &= \mathrm{RUE} \cdot f_{\mathrm{int}} \cdot R(t) - r \cdot B \\[6pt]
+\dfrac{dB}{dt} &= \mathrm{RUE} \cdot f_{\mathrm{int}} \cdot R(t) \\[6pt]
 f_{\mathrm{int}} &= 1 - e^{-\kappa \cdot \mathrm{LAI}} \\[6pt]
-\mathrm{LAI} &= \mathrm{LAR} \cdot B
+\mathrm{LAI} &= \mathrm{LAR} \cdot B \cdot g(t) \\[6pt]
+g(t) &= \dfrac{1}{1 + e^{(t - t_{\mathrm{sen}}) / 7}}
 \end{aligned}
 $$
-
-so the leaf area index, and with it the light intercepted, grows with the
-biomass itself.
 
 Where:
 
 - $B$ = above-ground biomass (g/m²)
-- $\mathrm{RUE}$ = radiation use efficiency (g/MJ)
-- $f_{\mathrm{int}}$ = fraction of intercepted radiation = $1 - e^{-\kappa \cdot \mathrm{LAI}}$
+- $R(t)$ = daily solar radiation, the forcing (MJ/m²/day)
+- $\mathrm{RUE}$ = radiation use efficiency (g of biomass per MJ of intercepted
+  solar radiation)
+- $f_{\mathrm{int}}$ = fraction of the radiation intercepted by the canopy
+  (Beer's law)
 - $\kappa$ = light extinction coefficient (dimensionless)
-- $\mathrm{LAI}$ = leaf area index = $\mathrm{LAR} \cdot B$ (m²/m²)
+- $\mathrm{LAI}$ = green leaf area index (m² of green leaf per m² of ground)
 - $\mathrm{LAR}$ = leaf area ratio, the leaf area per unit of shoot biomass (m²/g)
-- $R(t)$ = daily solar radiation forcing (MJ/m²/day)
-- $r$ = respiration/senescence rate (1/day)
+- $g(t)$ = green fraction of the canopy: close to 1 early in the season, falling
+  to 0 around the onset of senescence $t_{\mathrm{sen}}$ (day), over about two
+  weeks
 
-The model represents biomass growth driven by photosynthesis (proportional to intercepted radiation) minus losses due to respiration and senescence. The light interception follows Beer's law, making the growth rate non-linear in biomass through the LAI feedback.
+Biomass only accumulates: total shoot biomass does not fall before maturity,
+because senesced leaves are still part of it. Senescence acts on the green
+canopy instead. As $g(t)$ falls, the green leaf area and the light intercepted
+fall with it, and biomass levels off at maturity.
 
-The extinction coefficient and the leaf area ratio enter the model only through their product $\kappa \cdot \mathrm{LAR}$, so the data cannot separate them. We fix LAR and estimate $\kappa$. In wheat, LAR falls through the season as stems and ears add weight, from about 1.7 to 0.25 ha/t (0.017 to 0.0025 m²/g). We use a mid-season value of 0.008 m²/g (0.8 ha/t); a constant LAR is a simplification of this decline.
+RUE here is measured on total solar (shortwave) radiation, not on
+photosynthetically active radiation (PAR), which is about half of it. For wheat,
+RUE is about 1.0 to 1.5 g/MJ on solar radiation, and about double that on PAR.
+The true value used below, 1.0 g/MJ, is at the low end, because the model has no
+water, nitrogen or temperature limits to growth: RUE absorbs them.
+
+The extinction coefficient and the leaf area ratio enter the model only through
+their product $\kappa \cdot \mathrm{LAR}$, so the data cannot separate them. We
+fix LAR and estimate $\kappa$. In wheat, LAR falls through the season as stems
+and ears add weight, from about 1.7 to 0.25 ha/t (0.017 to 0.0025 m²/g). We use
+a mid-season value of 0.008 m²/g (0.8 ha/t); a constant LAR is a simplification
+of this decline.
 
 # Load required packages
 
 ```{r setup}
 library(ggplot2)
-library(dplyr)
-library(tibble)
 library(patchwork)
 library(bayesplot)
 library(posterior)
@@ -73,72 +96,69 @@ source("_theme.R")
 
 # Simulate synthetic data
 
+The season runs for 150 days from sowing, with day 1 on 15 May (day of year
+135). Daily solar radiation follows the seasonal cycle of southern Australia,
+lowest at the winter solstice (day of year 172) and rising through spring, plus
+day-to-day noise from cloud. Biomass is simulated from the model with the true
+parameter values, starting from 15 g/m² on day 1, and measured weekly with a
+multiplicative error of about 8%.
+
 ```{r generate-data}
 set.seed(42)
 
-# Simulate wheat growing season (150 days)
 days_full <- 1:150
 N_full <- length(days_full)
-
-# Weekly biomass sampling
-obs_interval <- 7
-obs_days <- seq(7, 150, by = obs_interval)
+obs_days <- seq(7, 150, by = 7)
 N_obs <- length(obs_days)
 
-# Generate synthetic radiation data
-generate_radiation <- function(days) {
-  seasonal_pattern <- 15 + 10 * sin(2 * pi * (days - 30) / 150) * exp(-0.005 * pmax(0, days - 120))
-  radiation <- pmax(5, seasonal_pattern + rnorm(length(days), 0, 2))
-  tibble::tibble(day = days, radiation = radiation)
+# Daily solar radiation (MJ/m²/day): about 10 in winter, 20 in spring
+doy <- 134 + days_full
+seasonal <- 17.5 - 8.5 * cos(2 * pi * (doy - 172) / 365)
+radiation_data <- data.frame(
+  day = days_full,
+  radiation = pmax(3, seasonal + rnorm(N_full, 0, 2.5))
+)
+
+# Simulate biomass with daily Euler steps, as the fit below does
+true_params <- list(RUE = 1.0, kappa = 0.5, LAR = 0.008, t_sen = 125, B0 = 15)
+B_full <- numeric(N_full)
+B_full[1] <- true_params$B0
+for (i in 2:N_full) {
+  t <- i - 1
+  green <- 1 / (1 + exp((t - true_params$t_sen) / 7))
+  LAI <- true_params$LAR * B_full[i - 1] * green
+  f_int <- 1 - exp(-true_params$kappa * LAI)
+  B_full[i] <- B_full[i - 1] + true_params$RUE * f_int * radiation_data$radiation[i - 1]
 }
+wheat_full <- data.frame(day = days_full, biomass_true = B_full)
 
-radiation_data <- generate_radiation(days_full)
-
-# Generate synthetic biomass observations using RUE model
-simulate_wheat_growth <- function(radiation_data, obs_days) {
-  true_params <- list(RUE = 1.4, k = 0.5, LAR = 0.008, r = 0.015)
-  B_full <- numeric(N_full)
-  B_full[1] <- 50
-  dt <- 1
-  for (i in 2:N_full) {
-    R_curr <- radiation_data$radiation[i-1]
-    B_prev <- B_full[i-1]
-    LAI <- true_params$LAR * B_prev
-    f_int <- 1 - exp(-true_params$k * LAI)
-    R_int <- f_int * R_curr
-    dB_dt <- true_params$RUE * R_int - true_params$r * B_prev
-    B_full[i] <- B_prev + dt * dB_dt
-  }
-  B_true_obs <- B_full[obs_days]
-  B_obs <- B_true_obs * exp(rnorm(N_obs, 0, 0.08))
-  list(
-    full_simulation = tibble::tibble(day = days_full, biomass_true = B_full),
-    observations = tibble::tibble(day = obs_days, biomass = pmax(5, B_obs), biomass_true = B_true_obs)
-  )
-}
-
-wheat_simulation <- simulate_wheat_growth(radiation_data, obs_days)
-wheat_data <- wheat_simulation$observations
-wheat_full <- wheat_simulation$full_simulation
-
-full_data_daily <- dplyr::left_join(radiation_data, wheat_full, by = "day")
-obs_data <- dplyr::left_join(radiation_data[radiation_data$day %in% obs_days, ], wheat_data, by = "day")
+# Weekly measurements with multiplicative error
+wheat_data <- data.frame(
+  day = obs_days,
+  biomass = B_full[obs_days] * exp(rnorm(N_obs, 0, 0.08))
+)
 ```
+
+```{r true-maturity, include = FALSE}
+B_maturity_true <- B_full[N_full]
+```
+
+The true biomass at maturity (day 150) is `r round(B_maturity_true)` g/m².
 
 # Visualise the data
 
-```{r plot-synthetic-data, fig.height=6, out.width="100%", fig.cap="Simulated season: biomass (points; dashed, the true curve) rises while radiation is high and declines after day 110 as radiation falls and senescence takes over."}
-radiation_plot <- ggplot2::ggplot(full_data_daily, ggplot2::aes(x = day, y = radiation)) +
-  ggplot2::geom_line(colour = "#A8998C", linewidth = 0.6) +
-  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = radiation), colour = "#A8998C", size = 1.5) +
-  ggplot2::labs(title = "Daily solar radiation", x = "Day after sowing", y = "Solar radiation (MJ/m²/day)")
+```{r plot-synthetic-data, fig.height=6, out.width="100%", fig.cap="Simulated season: radiation rises from about 10 MJ/m²/day in winter to about 20 in spring. Biomass (points; dashed, the true curve) grows slowly in winter, fastest in early spring, and levels off as the canopy senesces."}
+radiation_plot <- ggplot(radiation_data, aes(day, radiation)) +
+  geom_line(colour = "#A8998C", linewidth = 0.6) +
+  labs(title = "Daily solar radiation", x = "Day after sowing",
+       y = "Solar radiation (MJ/m²/day)")
 
-biomass_plot <- ggplot2::ggplot() +
-  ggplot2::geom_line(data = full_data_daily, ggplot2::aes(x = day, y = biomass_true),
-                     colour = "#4D4D4D", linetype = "dashed") +
-  ggplot2::geom_line(data = obs_data, ggplot2::aes(x = day, y = biomass), colour = "#2E4D50", linewidth = 0.4) +
-  ggplot2::geom_point(data = obs_data, ggplot2::aes(x = day, y = biomass), colour = "#2E4D50", size = 2) +
-  ggplot2::labs(title = "Wheat biomass", x = "Day after sowing", y = "Above-ground biomass (g/m²)")
+biomass_plot <- ggplot() +
+  geom_line(data = wheat_full, aes(day, biomass_true), colour = "#4D4D4D",
+            linetype = "dashed") +
+  geom_point(data = wheat_data, aes(day, biomass), colour = "#2E4D50", size = 2) +
+  labs(title = "Wheat biomass", x = "Day after sowing",
+       y = "Above-ground biomass (g/m²)")
 
 radiation_plot / biomass_plot
 ```
@@ -147,69 +167,107 @@ radiation_plot / biomass_plot
 
 ## Define the forcing variable
 
+The forcing is declared by name. Its values are passed to `odebox_fit()` as a
+data frame; between the daily values, odebox interpolates linearly.
+
 ```{r define-forcing}
 radiation_forcing <- odebox_create_forcing(
   name = "radiation",
-  definition = "Daily solar radiation forcing", 
+  definition = "Daily solar radiation forcing",
   units = "MJ/m²/day"
 )
 ```
 
+## Define helper functions
+
+The green fraction, the green leaf area index and the light interception are
+written as helper functions with `odebox_create_function()`. Each is a short
+function in the Stan language, with its signature and body. Helpers can call
+each other, so the state equation below reads like the model.
+
+The helpers use `t`, the time of the ODE (here, days after sowing). `t` can be
+used in any equation or helper function, like a parameter or a forcing. LAR is
+fixed at 0.008 m²/g in `lai()` (see the model description).
+
+```{r define-functions}
+green_fn <- odebox_create_function(
+  name = "green",
+  definition = "Green fraction of the canopy",
+  signature = "real green(real t, real t_sen)",
+  body = "return inv_logit(-(t - t_sen) / 7);"
+)
+
+lai_fn <- odebox_create_function(
+  name = "lai",
+  definition = "Green leaf area index",
+  signature = "real lai(real B, real t, real t_sen)",
+  body = "return 0.008 * B * green(t, t_sen);"
+)
+
+f_int_fn <- odebox_create_function(
+  name = "f_int",
+  definition = "Fraction of light intercepted (Beer's law)",
+  signature = "real f_int(real LAI, real kappa)",
+  body = "return 1 - exp(-kappa * LAI);"
+)
+```
+
+`inv_logit(-x)` is Stan's way of writing $1 / (1 + e^{x})$, so `green()` is the
+$g(t)$ of the model description.
+
 ## Define the state variable
 
 ```{r define-wheat-state}
-# Biomass state variable with radiation as forcing
 biomass_state <- odebox_create_state(
   name = "B",
   definition = "Above-ground wheat biomass",
   units = "g/m²",
-  # LAR is fixed at 0.008 m²/g (see the model description)
-  equation = ~ RUE * (1 - exp(-kappa * 0.008 * B)) * radiation - r * B
+  equation = ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation
 )
-
-# Combine states (single state)
-wheat_states <- list(biomass_state)
 ```
 
 ## Specify the parameters
 
+The priors are centred near typical values for wheat, and their bounds keep
+them within the plausible range.
+
 ```{r define-wheat-parameters}
-# Model parameters with priors and constraints
 RUE_param <- odebox_create_parameter(
   name = "RUE",
-  definition = "Radiation use efficiency", 
+  definition = "Radiation use efficiency",
   units = "g/MJ",
-  prior = "normal(1.4, 0.3)",
-  constraints = "<lower=0.5, upper=3.0>"
+  prior = "normal(1.2, 0.3)",
+  constraints = "<lower=0.3, upper=3.0>"
 )
 
 k_param <- odebox_create_parameter(
   name = "kappa",
   definition = "Light extinction coefficient",
-  units = "dimensionless", 
+  units = "dimensionless",
   prior = "normal(0.5, 0.1)",
   constraints = "<lower=0.2, upper=1.0>"
 )
 
-r_param <- odebox_create_parameter(
-  name = "r",
-  definition = "Respiration/senescence rate",
-  units = "1/day",
-  prior = "normal(0.015, 0.005)",
-  constraints = "<lower=0.005, upper=0.04>"
+t_sen_param <- odebox_create_parameter(
+  name = "t_sen",
+  definition = "Onset of canopy senescence",
+  units = "day",
+  prior = "normal(120, 10)",
+  constraints = "<lower=80, upper=150>"
 )
-
-wheat_params <- list(RUE_param, k_param, r_param)
 ```
 
 ## Assemble the model with forcing
 
+The helper functions are passed to the model with `functions`.
+
 ```{r create-wheat-model}
 wheat_model <- odebox_create_model(
   name = "wheat_rue_forcing",
-  state = wheat_states,
-  parms = wheat_params,
-  forcing = list(radiation_forcing)
+  state = list(biomass_state),
+  parms = list(RUE_param, k_param, t_sen_param),
+  forcing = list(radiation_forcing),
+  functions = list(green_fn, lai_fn, f_int_fn)
 )
 ```
 
@@ -219,17 +277,21 @@ The data were simulated with daily steps, so we fit with a fixed-step Euler
 solver and a one-day step. The step size is passed to Stan as data, so trying a
 smaller `dt` does not recompile the model.
 
+The measurement error is multiplicative: its size grows with the biomass. A
+lognormal likelihood matches this. A normal likelihood, with an error of
+constant size, would also put the prediction interval below zero early in the
+season, when biomass is small.
+
 ```{r create-solver-likelihood}
 wheat_solver <- odebox_ode_euler(dt = 1)
 
-# Likelihood for biomass measurements
 wheat_likelihood <- odebox_create_likelihood(
   states = list(
     B = list(
-      distribution = "normal",
-      link = "identity",
-      error_prior = "normal(0, 10)",
-      init_prior = "normal(50, 20)"  # biomass at emergence (day 1)
+      distribution = "lognormal",
+      link = "log",
+      error_prior = "normal(0, 0.5)",
+      init_prior = "lognormal(log(15), 0.5)"  # biomass on day 1
     )
   )
 )
@@ -237,16 +299,16 @@ wheat_likelihood <- odebox_create_likelihood(
 
 # Fit the model
 
-Biomass at emergence (day 1, the start of the simulation) is the initial
-condition, so `t0 = 1` and the weekly measurements from day 7 are the
-observations. The radiation data provide the forcing.
+Biomass on day 1 is the initial condition, so `t0 = 1` and the weekly
+measurements from day 7 are the observations. The radiation data provide the
+forcing.
 
 ```{r fit-model}
 wheat_fit <- odebox_fit(
   wheat_model, wheat_likelihood, wheat_solver,
   data = wheat_data,
   time = "day",
-  initial_conditions = c(B = 50),
+  initial_conditions = c(B = 15),
   state_mapping = c(B = "biomass"),
   forcing = radiation_data,
   t0 = 1,
@@ -264,10 +326,26 @@ wheat_fit <- odebox_fit(
 wheat_fit
 ```
 
+```{r estimates, include = FALSE}
+est <- summary(wheat_fit, variables = c("RUE", "kappa", "t_sen"))
+fmt <- function(v, digits) {
+  e <- est[est$variable == v, ]
+  sprintf(paste0("%.", digits, "f [%.", digits, "f, %.", digits, "f]"), e$mean, e$q5, e$q95)
+}
+covered <- with(est, q5 <= unlist(true_params[variable]) &
+                  unlist(true_params[variable]) <= q95)
+```
+
+The posterior means and 90% credible intervals are RUE `r fmt("RUE", 2)` g/MJ,
+$\kappa$ `r fmt("kappa", 2)` and $t_{\mathrm{sen}}$ `r fmt("t_sen", 0)` days.
+`r if (all(covered)) "All three intervals cover the true values" else "Not all intervals cover the true values"`
+(RUE = `r true_params$RUE`, $\kappa$ = `r true_params$kappa`,
+$t_{\mathrm{sen}}$ = `r true_params$t_sen`).
+
 ## Diagnostics
 
 ```{r diagnostics, out.width="100%", fig.cap="Trace plots: the four chains overlap with no trends, so the sampler has converged for every parameter."}
-mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "r", "sigma[1]"))
+mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "t_sen", "sigma[1]"))
 ```
 
 ## Predictions
@@ -275,38 +353,62 @@ mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "r", "sigma[1]"))
 `plot()` shows the measured biomass with the fitted daily curve, its credible
 interval and the prediction interval for new measurements.
 
-```{r plot-results, out.width="100%", fig.cap="The fitted curve follows the true biomass (dashed) closely through growth and senescence; the prediction band covers the scatter of the measurements."}
-plot(wheat_fit, interval = 0.95) +
-  ggplot2::geom_line(data = wheat_full, ggplot2::aes(x = day, y = biomass_true),
-                     linetype = "dashed", colour = "#4D4D4D") +
-  ggplot2::labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)",
-                subtitle = "Dashed: true biomass used to simulate the data")
+```{r plot-results, out.width="100%", fig.cap="The fitted curve follows the true biomass (dashed) through slow winter growth, the rapid spring phase and the plateau at maturity; the prediction band covers the scatter of the measurements."}
+plot(wheat_fit, interval = 0.9) +
+  geom_line(data = wheat_full, aes(day, biomass_true),
+            linetype = "dashed", colour = "#4D4D4D") +
+  labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)",
+       subtitle = "Dashed: true biomass used to simulate the data")
 ```
+
+`predict()` returns the states only. The quantities inside the rate equation,
+such as the green fraction $g(t)$, the green LAI or $f_{\mathrm{int}}$, are
+computed at every solver step but not saved, so their posteriors are not
+available from the fit. Returning such derived quantities is planned for a later
+version of odebox.
 
 ## Predicting with new weather
 
 Because the forcing is data, the fitted model can predict biomass under other
-weather without refitting. Here, a season with 30% less radiation:
+weather without refitting. Here, a season with 30% less radiation every day:
 
-```{r new-weather, out.width="100%", fig.cap="With 30% less radiation, predicted peak biomass falls by nearly 40%, from about 1270 to 780 g/m²: less light means less leaf area to intercept it. No refit is needed."}
-dull_season <- radiation_data %>%
-  dplyr::mutate(radiation = 0.7 * radiation)
+```{r new-weather, out.width="100%", fig.cap="With 30% less radiation, predicted biomass at maturity falls by more than half. No refit is needed."}
+dull_season <- transform(radiation_data, radiation = 0.7 * radiation)
 
-scenarios <- dplyr::bind_rows(
-  predict(wheat_fit, type = "full") %>% dplyr::mutate(season = "Observed weather"),
-  predict(wheat_fit, type = "full", newforcing = dull_season) %>%
-    dplyr::mutate(season = "30% less radiation")
-) %>%
-  dplyr::mutate(season = factor(season, levels = c("Observed weather", "30% less radiation")))
+scenarios <- rbind(
+  data.frame(predict(wheat_fit, type = "full"), season = "Observed weather"),
+  data.frame(predict(wheat_fit, type = "full", newforcing = dull_season),
+             season = "30% less radiation")
+)
+scenarios$season <- factor(scenarios$season,
+                           levels = c("Observed weather", "30% less radiation"))
 
-ggplot2::ggplot(scenarios, ggplot2::aes(day, mean, colour = season, fill = season)) +
-  ggplot2::geom_ribbon(ggplot2::aes(ymin = lower, ymax = upper), alpha = 0.2, colour = NA) +
-  ggplot2::geom_line(linewidth = 0.8) +
-  ggplot2::scale_colour_manual(values = c("#00707A", "#F07A5A"), aesthetics = c("colour", "fill")) +
-  ggplot2::labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)", colour = NULL,
-                fill = NULL)
+ggplot(scenarios, aes(day, mean, colour = season, fill = season)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.2, colour = NA) +
+  geom_line(linewidth = 0.8) +
+  scale_colour_manual(values = c("#00707A", "#F07A5A"), aesthetics = c("colour", "fill")) +
+  labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)", colour = NULL,
+       fill = NULL)
 ```
+
+```{r maturity, include = FALSE}
+at_maturity <- scenarios[scenarios$day == max(scenarios$day), ]
+B_obs <- at_maturity$mean[at_maturity$season == "Observed weather"]
+B_dull <- at_maturity$mean[at_maturity$season == "30% less radiation"]
+```
+
+Predicted biomass at maturity falls from `r round(B_obs, -1)` to
+`r round(B_dull, -1)` g/m², a drop of `r round(100 * (1 - B_dull / B_obs))`%:
+more than the 30% cut in radiation. Less radiation means slower early growth,
+and so less leaf area to intercept light later. Senescence still begins on the
+same date, so the smaller canopy has no extra time to catch up. In a model where
+$g$ depends on thermal time rather than calendar days, the onset of senescence
+would shift with the weather too.
 
 # Summary
 
-This vignette fitted a radiation-use-efficiency crop model driven by daily radiation with `odebox_fit()`, and used `predict()` with `newforcing` to compare the fitted season with a duller one without refitting.
+This vignette fitted a radiation-use-efficiency crop model driven by daily
+radiation with `odebox_fit()`. Helper functions from `odebox_create_function()`
+kept the rate equation readable, and the ODE time `t` drove the canopy
+senescence. `predict()` with `newforcing` then compared the fitted season with a
+duller one, without refitting.
