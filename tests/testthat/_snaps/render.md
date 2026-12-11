@@ -44,7 +44,8 @@
         real<lower=0> delta;
         real<lower=0> z0_u; // initial state of u
         real<lower=0> z0_v; // initial state of v
-        array[2] real<lower=0> sigma; // measurement errors
+        real<lower=0> sigma_u; // measurement error of u
+        real<lower=0> sigma_v; // measurement error of v
       }
       
       transformed parameters {
@@ -69,18 +70,18 @@
         delta ~ normal(0.05, 0.05);
       
         // Likelihood
-        sigma[1] ~ lognormal(-1, 1);
-        sigma[2] ~ lognormal(-1, 1);
+        sigma_u ~ lognormal(-1, 1);
+        sigma_v ~ lognormal(-1, 1);
       
         // Initial condition priors and likelihood
         z0_u ~ lognormal(log(30), 1);
-        if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
+        if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma_u);
         z0_v ~ lognormal(log(5), 1);
-        if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
+        if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma_v);
       
         // Observation likelihood
-        y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
-        y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma[2]);
+        y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma_u);
+        y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma_v);
       }
 
 ---
@@ -124,7 +125,8 @@
         real<lower=0> delta;
         real<lower=0> z0_u; // initial state of u
         real<lower=0> z0_v; // initial state of v
-        array[2] real<lower=0> sigma; // measurement errors
+        real<lower=0> sigma_u; // measurement error of u
+        real<lower=0> sigma_v; // measurement error of v
       }
       
       transformed parameters {
@@ -148,15 +150,15 @@
         }
       
         // u
-        y0_pred[1] = lognormal_rng(log(z_init[1]), sigma[1]);
+        y0_pred[1] = lognormal_rng(log(z_init[1]), sigma_u);
         for (i_time in 1:N_pred) {
-          y_pred[i_time, 1] = lognormal_rng(log(z_pred[i_time, 1]), sigma[1]);
+          y_pred[i_time, 1] = lognormal_rng(log(z_pred[i_time, 1]), sigma_u);
         }
       
         // v
-        y0_pred[2] = lognormal_rng(log(z_init[2]), sigma[2]);
+        y0_pred[2] = lognormal_rng(log(z_init[2]), sigma_v);
         for (i_time in 1:N_pred) {
-          y_pred[i_time, 2] = lognormal_rng(log(z_pred[i_time, 2]), sigma[2]);
+          y_pred[i_time, 2] = lognormal_rng(log(z_pred[i_time, 2]), sigma_v);
         }
       }
 
@@ -256,7 +258,7 @@
         real<lower=0> kappa;
         real<lower=0> r;
         real<lower=0> z0_B; // initial state of B
-        array[1] real<lower=0> sigma; // measurement errors
+        real<lower=0> sigma_B; // measurement error of B
       }
       
       transformed parameters {
@@ -279,14 +281,14 @@
         r ~ normal(0.015, 0.005);
       
         // Likelihood
-        sigma[1] ~ normal(0, 10);
+        sigma_B ~ normal(0, 10);
       
         // Initial condition priors and likelihood
         z0_B ~ normal(5, 5);
-        if (y_init_obs[1]) y_init[1] ~ normal(z_init[1], sigma[1]);
+        if (y_init_obs[1]) y_init[1] ~ normal(z_init[1], sigma_B);
       
         // Observation likelihood
-        y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma[1]);
+        y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma_B);
       }
 
 ---
@@ -360,10 +362,12 @@
         real<lower=0> a;
         real<lower=0> s;
         real Tb;
-        real<lower=0> z0_C; // initial state of C
-        real<lower=0> z0_L; // initial state of L
-        real<lower=0> z0_TT; // initial state of TT
-        array[3] real<lower=0> sigma; // measurement errors
+        real z0_C; // initial state of C
+        real z0_L; // initial state of L
+        real z0_TT; // initial state of TT
+        real<lower=0> sigma_C; // measurement error of C
+        real<lower=0> sigma_L; // measurement error of L
+        real<lower=0> sigma_TT; // measurement error of TT
       }
       
       transformed parameters {
@@ -388,21 +392,21 @@
         Tb ~ normal(2, 1);
       
         // Likelihood
-        sigma[1] ~ normal(0, 1);
-        sigma[2] ~ normal(0, 1);
-        sigma[3] ~ normal(0, 50);
+        sigma_C ~ normal(0, 1);
+        sigma_L ~ normal(0, 1);
+        sigma_TT ~ normal(0, 50);
       
         // Initial condition priors and likelihood
         z0_C ~ normal(0, 1);
-        if (y_init_obs[1]) y_init[1] ~ normal(z_init[1], sigma[1]);
+        if (y_init_obs[1]) y_init[1] ~ normal(z_init[1], sigma_C);
         z0_L ~ normal(0, 1);
-        if (y_init_obs[2]) y_init[2] ~ normal(z_init[2], sigma[2]);
+        if (y_init_obs[2]) y_init[2] ~ normal(z_init[2], sigma_L);
         z0_TT ~ normal(0, 10);
-        if (y_init_obs[3]) y_init[3] ~ normal(z_init[3], sigma[3]);
+        if (y_init_obs[3]) y_init[3] ~ normal(z_init[3], sigma_TT);
       
         // Observation likelihood
-        y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma[1]);
-        y[y_idx[1:N_y[2], 2], 2] ~ normal(z[y_idx[1:N_y[2], 2], 2], sigma[2]);
-        y[y_idx[1:N_y[3], 3], 3] ~ normal(z[y_idx[1:N_y[3], 3], 3], sigma[3]);
+        y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma_C);
+        y[y_idx[1:N_y[2], 2], 2] ~ normal(z[y_idx[1:N_y[2], 2], 2], sigma_L);
+        y[y_idx[1:N_y[3], 3], 3] ~ normal(z[y_idx[1:N_y[3], 3], 3], sigma_TT);
       }
 

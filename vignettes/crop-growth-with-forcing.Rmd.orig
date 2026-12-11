@@ -206,7 +206,8 @@ biomass_state <- odebox_create_state(
   definition = "Above-ground wheat biomass",
   units = "g/m²",
   equation = ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation,
-  initial = "lognormal(log(15), 0.5)"  # prior on biomass on day 1
+  initial = "lognormal(log(15), 0.5)",  # prior on biomass on day 1
+  initial_constraints = "<lower=0>"
 )
 ```
 
@@ -275,7 +276,7 @@ wheat_likelihood <- odebox_create_likelihood(
     B = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "normal(0, 0.5)"
+      sigma_prior = "normal(0, 0.5)"
     )
   )
 )
@@ -329,7 +330,7 @@ $t_{\mathrm{sen}}$ = `r true_params$t_sen`).
 ## Diagnostics
 
 ```{r diagnostics, out.width="100%", fig.cap="Trace plots: the four chains overlap with no trends, so the sampler has converged for every parameter."}
-mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "t_sen", "sigma[1]"))
+mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "t_sen", "sigma_B"))
 ```
 
 ## Predictions

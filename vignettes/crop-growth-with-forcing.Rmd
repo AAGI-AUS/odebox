@@ -205,7 +205,8 @@ biomass_state <- odebox_create_state(
   definition = "Above-ground wheat biomass",
   units = "g/m²",
   equation = ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation,
-  initial = "lognormal(log(15), 0.5)"  # prior on biomass on day 1
+  initial = "lognormal(log(15), 0.5)",  # prior on biomass on day 1
+  initial_constraints = "<lower=0>"
 )
 ```
 
@@ -277,7 +278,7 @@ wheat_likelihood <- odebox_create_likelihood(
     B = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "normal(0, 0.5)"
+      sigma_prior = "normal(0, 0.5)"
     )
   )
 )
@@ -327,7 +328,7 @@ wheat_fit
 #> 2 kappa      0.456  0.0558   0.366    0.550   1.00    1381.    1803.
 #> 3 t_sen    125.     3.40   120.     131.      1.00    1538.    1269.
 #> 4 z0_B      14.7    0.597   13.7     15.7     1.00    2044.    1881.
-#> 5 sigma[1]   0.0705 0.0127   0.0527   0.0942  1.00    1645.    1761.
+#> 5 sigma_B    0.0705 0.0127   0.0527   0.0942  1.00    1645.    1761.
 ```
 
 
@@ -342,7 +343,7 @@ $t_{\mathrm{sen}}$ = 125).
 
 
 ``` r
-mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "t_sen", "sigma[1]"))
+mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "t_sen", "sigma_B"))
 ```
 
 <div class="figure">

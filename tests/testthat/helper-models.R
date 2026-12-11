@@ -6,9 +6,9 @@ lv_model <- function() {
     name = "lv",
     states = list(
       odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u,
-                          initial = "lognormal(log(30), 1)"),
+                          initial = "lognormal(log(30), 1)", initial_constraints = "<lower=0>"),
       odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v,
-                          initial = "lognormal(log(5), 1)")
+                          initial = "lognormal(log(5), 1)", initial_constraints = "<lower=0>")
     ),
     parameters = list(
       odebox_create_parameter("alpha", "Prey growth rate", "1/time", "normal(1, 0.5)", "<lower=0>"),
@@ -21,8 +21,8 @@ lv_model <- function() {
 
 lv_likelihood <- function() {
   odebox_create_likelihood(states = list(
-    u = list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)"),
-    v = list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)")
+    u = list(distribution = "lognormal", link = "log", sigma_prior = "lognormal(-1, 1)"),
+    v = list(distribution = "lognormal", link = "log", sigma_prior = "lognormal(-1, 1)")
   ))
 }
 
@@ -32,7 +32,7 @@ rue_model <- function() {
     name = "rue",
     states = list(
       odebox_create_state("B", "Biomass", "g/m2", ~ RUE * (1 - exp(-kappa * B)) * radiation - r * B,
-                          initial = "normal(5, 5)")
+                          initial = "normal(5, 5)", initial_constraints = "<lower=0>")
     ),
     parameters = list(
       odebox_create_parameter("RUE", "Radiation use efficiency", "g/MJ", "normal(1.4, 0.3)", "<lower=0>"),
@@ -45,7 +45,7 @@ rue_model <- function() {
 
 rue_likelihood <- function() {
   odebox_create_likelihood(states = list(
-    B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 10)")
+    B = list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 10)")
   ))
 }
 
@@ -71,9 +71,9 @@ dep_model <- function() {
 
 dep_likelihood <- function(order = c("C", "L", "TT")) {
   spec <- list(
-    C = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)"),
-    L = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)"),
-    TT = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)")
+    C = list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 1)"),
+    L = list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 1)"),
+    TT = list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 50)")
   )
   odebox_create_likelihood(states = spec[order])
 }

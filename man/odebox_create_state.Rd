@@ -10,7 +10,7 @@ odebox_create_state(
   units,
   equation,
   initial,
-  initial_constraints = NULL
+  initial_constraints = ""
 )
 }
 \arguments{
@@ -31,10 +31,13 @@ then a parameter named \verb{z0_<name>} (e.g. \code{z0_W} in summaries) with tha
 later observations and, if given, by a value measured at \code{t0}.}
 
 \item{initial_constraints}{Bounds of an estimated initial state, written like
-a parameter's constraints, e.g. \code{"<lower=0>"}, or \code{""} for a state that can
-be negative. By default it is positive, or between 0 and 1 when the
-likelihood uses a logit or probit link for the state. With a lower bound, a
-prior such as \code{"normal(0.01, 0.01)"} is cut at it.}
+a parameter's constraints: \code{""} (the default) for no bounds, \code{"<lower=0>"}
+for a state that cannot be negative (zero is allowed), or
+\code{"<lower=0, upper=1>"}. With a bound, the prior is cut at it, e.g.
+\code{initial = "normal(0.01, 0.01)"} with \code{"<lower=0>"}. A prior that is only
+defined for positive values, such as a lognormal, needs \code{"<lower=0>"}. A
+state with a logit or probit link in the likelihood needs bounds within 0
+and 1.}
 }
 \description{
 Create an odebox ODE state variable

@@ -8,7 +8,7 @@ odebox_create_likelihood(states)
 }
 \arguments{
 \item{states}{Named list with one element per observed state. Each needs
-\code{distribution}, \code{link} and \code{error_prior} (the prior on \code{sigma}); optional
+\code{distribution}, \code{link} and \code{sigma_prior} (the prior on \code{sigma}); optional
 are \code{initial_distribution} and \code{initial_link}.}
 }
 \value{
@@ -16,7 +16,8 @@ A likelihood object for use with \code{\link[=odebox_fit]{odebox_fit()}}
 }
 \description{
 Each state's observations follow one of these observation models, where \code{z}
-is the ODE solution for the state and \code{sigma} its error parameter:
+is the ODE solution for the state and \code{sigma} its measurement error, named
+\verb{sigma_<state>} in summaries and draws (e.g. \code{sigma_W}):
 }
 \details{
 \tabular{lll}{
@@ -42,12 +43,12 @@ likelihood <- odebox_create_likelihood(
     u = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)"
+      sigma_prior = "lognormal(-1, 1)"
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)"
+      sigma_prior = "lognormal(-1, 1)"
     )
   )
 )

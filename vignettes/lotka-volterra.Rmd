@@ -79,7 +79,8 @@ prey_state <- odebox_create_state(
   definition = "Prey population",
   units = "individuals",
   equation = ~ (alpha - beta * v) * u,
-  initial = "lognormal(log(10), 1)"  # prior on the initial value
+  initial = "lognormal(log(10), 1)",  # prior on the initial value
+  initial_constraints = "<lower=0>"   # populations cannot be negative
 )
 
 # Predator population state
@@ -88,7 +89,8 @@ predator_state <- odebox_create_state(
   definition = "Predator population",
   units = "individuals",
   equation = ~ (-gamma + delta * u) * v,
-  initial = "lognormal(log(10), 1)"  # prior on the initial value
+  initial = "lognormal(log(10), 1)",  # prior on the initial value
+  initial_constraints = "<lower=0>"
 )
 
 # Combine states
@@ -175,12 +177,12 @@ lv_likelihood <- odebox_create_likelihood(
     u = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)"  # Observation error
+      sigma_prior = "lognormal(-1, 1)"  # Observation error
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)"  # Observation error
+      sigma_prior = "lognormal(-1, 1)"  # Observation error
     )
   )
 )
@@ -244,13 +246,13 @@ fit
 #> 4 delta     0.0240 0.00342  0.0188  0.0300 1.00     1098.    1576.
 #> 5 z0_u     34.1    2.90    29.7    39.2    1.00     2976.    2465.
 #> 6 z0_v      5.94   0.528    5.12    6.83   1.00     1876.    2229.
-#> 7 sigma[1]  0.249  0.0435   0.191   0.330  1.000    3052.    2324.
-#> 8 sigma[2]  0.251  0.0444   0.189   0.333  1.00     2997.    2040.
+#> 7 sigma_u   0.249  0.0435   0.191   0.330  1.000    3052.    2324.
+#> 8 sigma_v   0.251  0.0444   0.189   0.333  1.00     2997.    2040.
 ```
 
 The printout gives the model, solver and data, the sampler diagnostics, and a
 posterior summary of the parameters, initial states (`z0_u`, `z0_v`) and observation
-errors (`sigma`). `summary(fit)` returns the same table as a data frame.
+errors (`sigma_u`, `sigma_v`). `summary(fit)` returns the same table as a data frame.
 
 ## Diagnostics
 
@@ -259,7 +261,7 @@ The draws work with the posterior and bayesplot packages.
 
 ``` r
 draws <- as_draws_array(fit)
-pars <- c("alpha", "beta", "gamma", "delta", "sigma[1]", "sigma[2]")
+pars <- c("alpha", "beta", "gamma", "delta", "sigma_u", "sigma_v")
 
 mcmc_trace(draws, pars = pars)
 ```
@@ -313,12 +315,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 34.10679 29.70247 39.23957   22.40887   52.92736
-#> 2    1     u 49.44284 42.72161 57.06264   31.39142   77.35663
-#> 3    2     u 65.87289 55.68757 76.78510   41.88452  101.75895
-#> 4    3     u 65.66669 55.16025 77.50449   42.09482  101.79566
-#> 5    4     u 38.48898 32.14957 45.64392   24.80419   58.70447
-#> 6    5     u 19.29295 16.48555 22.35519   12.40486   29.79523
+#> 1    0     u 34.10679 29.70247 39.23957   22.05160   52.79776
+#> 2    1     u 49.44284 42.72161 57.06264   32.10747   76.00243
+#> 3    2     u 65.87289 55.68757 76.78510   42.08517  102.30154
+#> 4    3     u 65.66669 55.16025 77.50449   42.37155  101.65125
+#> 5    4     u 38.48898 32.14957 45.64392   24.38593   60.68582
+#> 6    5     u 19.29295 16.48555 22.35519   12.55359   30.12293
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
@@ -372,7 +374,8 @@ odebox_stancode(fit)
 #>   real<lower=0, upper=1> delta;
 #>   real<lower=0> z0_u; // initial state of u
 #>   real<lower=0> z0_v; // initial state of v
-#>   array[2] real<lower=0> sigma; // measurement errors
+#>   real<lower=0> sigma_u; // measurement error of u
+#>   real<lower=0> sigma_v; // measurement error of v
 #> }
 #> 
 #> transformed parameters {
@@ -397,18 +400,18 @@ odebox_stancode(fit)
 #>   delta ~ normal(0.05, 0.05);
 #> 
 #>   // Likelihood
-#>   sigma[1] ~ lognormal(-1, 1);
-#>   sigma[2] ~ lognormal(-1, 1);
+#>   sigma_u ~ lognormal(-1, 1);
+#>   sigma_v ~ lognormal(-1, 1);
 #> 
 #>   // Initial condition priors and likelihood
 #>   z0_u ~ lognormal(log(10), 1);
-#>   if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
+#>   if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma_u);
 #>   z0_v ~ lognormal(log(10), 1);
-#>   if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
+#>   if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma_v);
 #> 
 #>   // Observation likelihood
-#>   y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
-#>   y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma[2]);
+#>   y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma_u);
+#>   y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma_v);
 #> }
 ```
 

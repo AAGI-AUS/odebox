@@ -23,7 +23,7 @@ odebox_function_reserved <- c("t", "z", "theta", "dzdt", "forcing_times", "forci
 # Names declared at the top level of the generated Stan program
 odebox_program_reserved <- c(
   "N", "ts", "t0", "y", "y_init", "y_init_obs", "N_y", "y_idx", "N_forcing",
-  "N_forcing_vars", "forcing_times", "forcing_data", "z_init", "sigma", "theta",
+  "N_forcing_vars", "forcing_times", "forcing_data", "z_init", "theta",
   "sol", "z", "i_time", "i_state",
   "rel_tol", "abs_tol", "max_num_steps", "dt",
   "N_pred", "ts_pred", "z_pred", "y_pred", "y0_pred"
@@ -58,13 +58,16 @@ odebox_check_name <- function(name, what, reserved = odebox_function_reserved) {
 #'   then a parameter named `z0_<name>` (e.g. `z0_W` in summaries) with that prior, informed by the
 #'   later observations and, if given, by a value measured at `t0`.
 #' @param initial_constraints Bounds of an estimated initial state, written like
-#'   a parameter's constraints, e.g. `"<lower=0>"`, or `""` for a state that can
-#'   be negative. By default it is positive, or between 0 and 1 when the
-#'   likelihood uses a logit or probit link for the state. With a lower bound, a
-#'   prior such as `"normal(0.01, 0.01)"` is cut at it.
+#'   a parameter's constraints: `""` (the default) for no bounds, `"<lower=0>"`
+#'   for a state that cannot be negative (zero is allowed), or
+#'   `"<lower=0, upper=1>"`. With a bound, the prior is cut at it, e.g.
+#'   `initial = "normal(0.01, 0.01)"` with `"<lower=0>"`. A prior that is only
+#'   defined for positive values, such as a lognormal, needs `"<lower=0>"`. A
+#'   state with a logit or probit link in the likelihood needs bounds within 0
+#'   and 1.
 #' @export
 odebox_create_state <- function(name, definition, units, equation, initial,
-                                initial_constraints = NULL) {
+                                initial_constraints = "") {
   odebox_check_name(name, "State")
   if (!inherits(equation, "formula") || length(equation) != 2) {
     stop("equation for state '", name, "' must be a one-sided formula, e.g. ~ r * ", name,
@@ -76,7 +79,7 @@ odebox_create_state <- function(name, definition, units, equation, initial,
          "\"normal(0.01, 0.01)\").", call. = FALSE)
   }
   if (is.numeric(initial) && length(initial) == 1 && is.finite(initial)) {
-    if (!is.null(initial_constraints)) {
+    if (!identical(initial_constraints, "")) {
       stop("State '", name, "': initial_constraints apply to an estimated initial state, ",
            "not to a known value (initial = ", initial, ").", call. = FALSE)
     }
@@ -84,7 +87,7 @@ odebox_create_state <- function(name, definition, units, equation, initial,
   } else if (is.character(initial) && length(initial) == 1 && !is.na(initial) &&
              nzchar(trimws(initial))) {
     fixed <- FALSE
-    if (!is.null(initial_constraints)) odebox_parse_init_constraints(initial_constraints, name)
+    odebox_parse_init_constraints(initial_constraints, name)
   } else {
     stop("State '", name, "': `initial` must be a single number (a known value) or a Stan ",
          "prior string (an estimated one).", call. = FALSE)
@@ -186,11 +189,16 @@ odebox_create_model <- function(name, states, parameters, forcing = NULL, functi
     stop("Names in a model must be distinct; used more than once: ", paste(uses, collapse = "; "),
          ".", call. = FALSE)
   }
-  # Estimated initial states are named z0_<state> in the Stan code
-  z0 <- intersect(paste0("z0_", all_names[names(all_names) == "a state"]), all_names)
-  if (length(z0) > 0) {
-    stop("'", z0[1], "' is the name of the initial state of ", sub("^z0_", "", z0[1]),
-         " in the Stan code; choose another name.", call. = FALSE)
+  # Each state's initial value and measurement error are named z0_<state> and
+  # sigma_<state> in the Stan code
+  state_names <- all_names[names(all_names) == "a state"]
+  for (prefix in c("z0_", "sigma_")) {
+    clash <- intersect(paste0(prefix, state_names), all_names)
+    if (length(clash) > 0) {
+      what <- if (prefix == "z0_") "initial state" else "measurement error"
+      stop("'", clash[1], "' is the name of the ", what, " of ", sub(prefix, "", clash[1], fixed = TRUE),
+           " in the Stan code; choose another name.", call. = FALSE)
+    }
   }
 
   structure(list(
@@ -508,7 +516,7 @@ odebox_parameters_block <- function(model, init_constraints) {
     vapply(model$parameters, function(p) paste0("  real", p$constraints, " ", p$name, ";"), character(1)),
     paste0("  real", init_constraints[!fixed], " z0_", state_names[!fixed],
            "; // initial state of ", state_names[!fixed]),
-    paste0("  array[", length(state_names), "] real<lower=0> sigma; // measurement errors"),
+    paste0("  real<lower=0> sigma_", state_names, "; // measurement error of ", state_names),
     "}"
   )
 }
@@ -578,13 +586,13 @@ generate_state_likelihood_code <- function(likelihood, model) {
   specs <- likelihood$states[state_names]
   i <- seq_along(state_names)
 
-  error_prior_lines <- paste0("  sigma[", i, "] ~ ", vapply(specs, `[[`, "", "error_prior"), ";")
+  sigma_prior_lines <- paste0("  sigma_", state_names, " ~ ", vapply(specs, `[[`, "", "sigma_prior"), ";")
 
   init_lines <- c("", "  // Initial condition priors and likelihood")
   obs_lines <- c("", "  // Observation likelihood")
   for (k in i) {
     spec <- specs[[k]]
-    sigma <- paste0("sigma[", k, "]")
+    sigma <- paste0("sigma_", state_names[k])
     # Each state's likelihood uses only the rows where it was observed
     rows <- paste0("y_idx[1:N_y[", k, "], ", k, "]")
     init_lines <- c(
@@ -604,18 +612,25 @@ generate_state_likelihood_code <- function(likelihood, model) {
     )
   }
 
-  c(error_prior_lines, init_lines, obs_lines)
+  c(sigma_prior_lines, init_lines, obs_lines)
 }
 
 # Constraints of the initial states, in model state order
-# Bounds of each initial state: the state's initial_constraints, or by default
-# positive, and between 0 and 1 when a logit or probit link needs it
+# Bounds of each initial state, as given in the state. A state observed through
+# a logit or probit link must start between 0 and 1, so its bounds must say so
 odebox_init_constraints <- function(model, likelihood = NULL) {
   vapply(model$states, function(s) {
-    if (!is.null(s$initial_constraints)) return(s$initial_constraints)
     spec <- likelihood$states[[s$name]]
-    unit_interval <- any(c(spec$link, spec$initial_link) %in% c("logit", "probit"))
-    if (unit_interval) "<lower=0, upper=1>" else "<lower=0>"
+    unit_link <- intersect(c(spec$link, spec$initial_link), c("logit", "probit"))
+    if (!s$initial_fixed && length(unit_link) > 0) {
+      bounds <- odebox_parse_init_constraints(s$initial_constraints, s$name)
+      if (bounds[["lower"]] < 0 || bounds[["upper"]] > 1) {
+        stop("State '", s$name, "' uses a ", unit_link[1], " link, so its initial state ",
+             "must be between 0 and 1: set initial_constraints = \"<lower=0, upper=1>\" in ",
+             "odebox_create_state().", call. = FALSE)
+      }
+    }
+    s$initial_constraints
   }, character(1))
 }
 

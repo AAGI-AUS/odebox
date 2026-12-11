@@ -28,7 +28,7 @@ test_that("initial is a known value or a prior, and its bounds are checked", {
   expect_equal(known$initial, 0)
   est <- odebox_create_state("W", "Weight", "g", ~ r * W, initial = "normal(0.01, 0.01)")
   expect_false(est$initial_fixed)
-  expect_null(est$initial_constraints)
+  expect_equal(est$initial_constraints, "")
 
   expect_error(odebox_create_state("W", "Weight", "g", ~ r * W), "needs `initial`")
   for (bad in list(c(1, 2), NA_real_, Inf, "", TRUE)) {
@@ -43,11 +43,15 @@ test_that("initial is a known value or a prior, and its bounds are checked", {
   }
 })
 
-test_that("a name may not clash with the initial state of a state, z0_<state>", {
+test_that("a name may not clash with z0_<state> or sigma_<state>", {
   st <- odebox_create_state("W", "Weight", "g", ~ z0_W * W, initial = "normal(1, 1)")
   expect_error(
     odebox_create_model("m", list(st), list(odebox_create_parameter("z0_W", "Rate", "-", "normal(0, 1)"))),
     "'z0_W' is the name of the initial state of W"
+  )
+  expect_error(
+    odebox_create_model("m", list(st), list(odebox_create_parameter("sigma_W", "Rate", "-", "normal(0, 1)"))),
+    "'sigma_W' is the name of the measurement error of W"
   )
 })
 
@@ -114,7 +118,7 @@ test_that("the model checks its components and that every name is distinct", {
                "Element 1 of `states` is not an object from odebox_create_state")
   expect_error(odebox_create_model("growth", "B", list(r)), "`states` must be a list")
   expect_error(odebox_create_model("wheat-model", list(st), list(r)), "not a valid Stan identifier")
-  expect_error(odebox_create_model("sigma", list(st), list(r)), "reserved")
+  expect_error(odebox_create_model("theta", list(st), list(r)), "reserved")
 
   expect_error(odebox_create_model("B", list(st), list(r)),
                "'B' \\(the model, a state\\)")

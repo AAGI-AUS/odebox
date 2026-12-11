@@ -2,7 +2,9 @@
 # the same density written out in R. Stan's `~` statements drop constants, so
 # compare differences in log density between parameter values.
 
-decay_model <- function(initial_a = "normal(5, 2)", constraints_a = NULL, constraints_b = NULL) {
+decay_model <- function(initial_a = "normal(5, 2)", constraints_a = "<lower=0>",
+                        constraints_b = "<lower=0>") {
+  if (is.numeric(initial_a)) constraints_a <- ""
   odebox_create_model(
     "decay",
     states = list(
@@ -36,11 +38,19 @@ r_log_density <- function(p, d, dens_a, dens_b) {
 # Rows where state k was observed
 rows <- function(d, k) d$y_idx[seq_len(d$N_y[k]), k]
 
+# The points below give the two measurement errors as one vector, sigma; in
+# Stan they are sigma_a and sigma_b
+stan_point <- function(p) {
+  p[c("sigma_a", "sigma_b")] <- as.list(p$sigma)
+  p$sigma <- NULL
+  p
+}
+
 check_density <- function(spec_a, spec_b, dens_a, dens_b, y, init = c(a = 4.6, b = 1.3),
                           points = NULL, model = decay_model()) {
   lik <- odebox_create_likelihood(list(
-    a = c(spec_a, list(error_prior = "normal(0, 1)")),
-    b = c(spec_b, list(error_prior = "normal(0, 1)"))
+    a = c(spec_a, list(sigma_prior = "normal(0, 1)")),
+    b = c(spec_b, list(sigma_prior = "normal(0, 1)"))
   ))
   solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
   code <- odebox_render_stan(model, solver, lik)
@@ -55,9 +65,9 @@ check_density <- function(spec_a, spec_b, dens_a, dens_b, y, init = c(a = 4.6, b
     list(k = 0.3, z0_a = 6, z0_b = 0.8, sigma = c(0.1, 0.6))
   )
   fit <- mod$sample(data = d, fixed_param = TRUE, chains = 1, iter_sampling = 1,
-                    init = list(points[[1]]), refresh = 0, show_messages = FALSE)
+                    init = list(stan_point(points[[1]])), refresh = 0, show_messages = FALSE)
   stan_lp <- vapply(points, function(p) {
-    fit$log_prob(fit$unconstrain_variables(p), jacobian = FALSE)
+    fit$log_prob(fit$unconstrain_variables(stan_point(p)), jacobian = FALSE)
   }, numeric(1))
   r_lp <- vapply(points, r_log_density, numeric(1), d = d, dens_a = dens_a, dens_b = dens_b)
 
@@ -160,8 +170,8 @@ test_that("a fixed initial state has no prior and is not a parameter", {
   skip_if_no_cmdstan()
   # a starts at exactly 4.6; b is estimated with prior normal(1, 1)
   lik <- odebox_create_likelihood(list(
-    a = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)"),
-    b = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)")
+    a = list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 1)"),
+    b = list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 1)")
   ))
   model <- decay_model(initial_a = 4.6)
   solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
@@ -176,9 +186,9 @@ test_that("a fixed initial state has no prior and is not a parameter", {
     list(k = 0.3, z0_b = 0.8, sigma = c(0.1, 0.6))
   )
   fit <- mod$sample(data = d, fixed_param = TRUE, chains = 1, iter_sampling = 1,
-                    init = list(points[[1]]), refresh = 0, show_messages = FALSE)
+                    init = list(stan_point(points[[1]])), refresh = 0, show_messages = FALSE)
   stan_lp <- vapply(points, function(p) {
-    fit$log_prob(fit$unconstrain_variables(p), jacobian = FALSE)
+    fit$log_prob(fit$unconstrain_variables(stan_point(p)), jacobian = FALSE)
   }, numeric(1))
   r_lp <- vapply(points, function(p) {
     z0 <- c(4.6, p$z0_b)

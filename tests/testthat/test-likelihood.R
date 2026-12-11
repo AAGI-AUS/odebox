@@ -1,7 +1,7 @@
 test_that("required fields are checked and initial-value fields default to the state's", {
-  expect_error(odebox_create_likelihood(list(u = list(link = "log", error_prior = "x"))), "distribution")
-  expect_error(odebox_create_likelihood(list(u = list(distribution = "normal", error_prior = "x"))), "link")
-  expect_error(odebox_create_likelihood(list(u = list(distribution = "normal", link = "identity"))), "error_prior")
+  expect_error(odebox_create_likelihood(list(u = list(link = "log", sigma_prior = "x"))), "distribution")
+  expect_error(odebox_create_likelihood(list(u = list(distribution = "normal", sigma_prior = "x"))), "link")
+  expect_error(odebox_create_likelihood(list(u = list(distribution = "normal", link = "identity"))), "sigma_prior")
 
   lik <- lv_likelihood()
   expect_s3_class(lik, "odebox_likelihood")
@@ -10,7 +10,7 @@ test_that("required fields are checked and initial-value fields default to the s
 })
 
 test_that("unknown fields are an error, and init fields point to the state", {
-  base <- list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)")
+  base <- list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 1)")
   for (old in c("init", "init_prior", "init_error_prior", "init_constraints")) {
     spec <- c(base, stats::setNames(list("normal(5, 1)"), old))
     expect_error(odebox_create_likelihood(list(x = spec)), "odebox_create_state\\(initial")
@@ -19,7 +19,7 @@ test_that("unknown fields are an error, and init fields point to the state", {
 })
 
 test_that("unsupported distribution-link combinations fail when the likelihood is created", {
-  spec <- function(d, l) list(x = list(distribution = d, link = l, error_prior = "normal(0, 1)"))
+  spec <- function(d, l) list(x = list(distribution = d, link = l, sigma_prior = "normal(0, 1)"))
   expect_error(odebox_create_likelihood(spec("lognormal", "identity")), "lognormal.*identity")
   expect_error(odebox_create_likelihood(spec("gamma", "logit")), "gamma.*logit")
   expect_error(odebox_create_likelihood(spec("poisson", "log")), "poisson")
@@ -58,23 +58,29 @@ test_that("the likelihood must cover exactly the model's states", {
   expect_error(odebox_render_stan(lv_model(), odebox_ode_rk45(), likelihood = extra), "unknown.*w")
 })
 
-test_that("initial states take bounds from initial_constraints, by default positive", {
-  lv <- function(cu = NULL, cv = NULL) {
+test_that("initial states are unbounded unless initial_constraints is given", {
+  lv <- function(cu = "", cv = "") {
     m <- lv_model()
     m$states[[1]]$initial_constraints <- cu
     m$states[[2]]$initial_constraints <- cv
     m
   }
-  same <- odebox_render_stan(lv(), odebox_ode_rk45(), likelihood = lv_likelihood())
+  code <- odebox_render_stan(lv(), odebox_ode_rk45(), lv_likelihood())
+  expect_true(all(c("  real z0_u; // initial state of u", "  real z0_v; // initial state of v") %in% code))
+  mixed <- odebox_render_stan(lv("<lower=0>", "<lower=0, upper=100>"), odebox_ode_rk45(),
+                              lv_likelihood())
   expect_true(all(c("  real<lower=0> z0_u; // initial state of u",
-                    "  real<lower=0> z0_v; // initial state of v") %in% same))
-  mixed <- odebox_render_stan(lv("", "<lower=0, upper=100>"), odebox_ode_rk45(),
-                              likelihood = lv_likelihood())
-  expect_true(all(c("  real z0_u; // initial state of u",
                     "  real<lower=0, upper=100> z0_v; // initial state of v") %in% mixed))
+  expect_true(all(c("  real<lower=0> sigma_u; // measurement error of u",
+                    "  sigma_u ~ lognormal(-1, 1);") %in% mixed))
 
-  spec <- list(distribution = "normal", link = "logit", error_prior = "normal(0, 1)")
-  unit <- odebox_render_stan(lv(), odebox_ode_rk45(),
-                             likelihood = odebox_create_likelihood(list(u = spec, v = spec)))
+  # A logit or probit link needs an initial state between 0 and 1
+  spec <- list(distribution = "normal", link = "logit", sigma_prior = "normal(0, 1)")
+  unit_lik <- odebox_create_likelihood(list(u = spec, v = spec))
+  expect_error(odebox_render_stan(lv(), odebox_ode_rk45(), unit_lik), "must be between 0 and 1")
+  expect_error(odebox_render_stan(lv("<lower=0>", "<lower=0>"), odebox_ode_rk45(), unit_lik),
+               "State 'u' uses a logit link")
+  unit <- odebox_render_stan(lv("<lower=0, upper=1>", "<lower=0.2, upper=0.9>"), odebox_ode_rk45(),
+                             unit_lik)
   expect_true("  real<lower=0, upper=1> z0_u; // initial state of u" %in% unit)
 })

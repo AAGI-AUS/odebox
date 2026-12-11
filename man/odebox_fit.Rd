@@ -94,9 +94,9 @@ lv <- odebox_create_model(
   name = "lv",
   states = list(
     odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u,
-                        initial = "lognormal(log(30), 1)"),
+                        initial = "lognormal(log(30), 1)", initial_constraints = "<lower=0>"),
     odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v,
-                        initial = "lognormal(log(5), 1)")
+                        initial = "lognormal(log(5), 1)", initial_constraints = "<lower=0>")
   ),
   parameters = list(
     odebox_create_parameter("alpha", "Prey growth", "1/year", "normal(1, 0.5)", "<lower=0>"),
@@ -105,7 +105,7 @@ lv <- odebox_create_model(
     odebox_create_parameter("delta", "Conversion", "1/year", "normal(0.05, 0.05)", "<lower=0>")
   )
 )
-state_lik <- list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)")
+state_lik <- list(distribution = "lognormal", link = "log", sigma_prior = "lognormal(-1, 1)")
 lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
 
 fit <- odebox_fit(lv, lik, odebox_ode_rk45(), data = pelts, time = "year",

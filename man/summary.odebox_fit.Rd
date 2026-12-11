@@ -11,7 +11,7 @@
 
 \item{variables}{Variables to summarise; by default the model parameters,
 estimated initial states (\verb{z0_<state>}, e.g. \code{z0_W}) and error
-parameters (\code{sigma})}
+parameters (\verb{sigma_<state>})}
 
 \item{probs}{Probabilities of the posterior quantiles to report}
 

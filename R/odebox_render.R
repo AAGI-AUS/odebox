@@ -196,7 +196,7 @@ odebox_render_predict <- function(model, solver, likelihood) {
   )
   for (k in seq_len(n_state)) {
     spec <- likelihood$states[[state_names[k]]]
-    sigma <- paste0("sigma[", k, "]")
+    sigma <- paste0("sigma_", state_names[k])
     gq <- c(
       gq,
       "",

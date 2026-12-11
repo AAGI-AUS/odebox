@@ -24,7 +24,7 @@ lv_fit <- local({
       init <- y0 * exp(stats::rnorm(2, 0, 0.1))
 
       state_lik <- list(distribution = "lognormal", link = "log",
-                        error_prior = "lognormal(-1, 1)")
+                        sigma_prior = "lognormal(-1, 1)")
       lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
       fit <<- odebox_fit(lv_model(), lik, odebox_ode_rk45(), data = pelts, time = "year",
                          initial_conditions = init, state_mapping = c(u = "hare", v = "lynx"),
@@ -44,7 +44,7 @@ test_that("Lotka-Volterra parameters are recovered from simulated data", {
   fit <- lv_fit()
   expect_s3_class(fit, "odebox_fit")
   s <- summary(fit, probs = c(0.005, 0.995))
-  expect_equal(s$variable, c(names(lv_truth), "z0_u", "z0_v", "sigma[1]", "sigma[2]"))
+  expect_equal(s$variable, c(names(lv_truth), "z0_u", "z0_v", "sigma_u", "sigma_v"))
   expect_true(all(s$rhat < 1.05))
   p <- s[s$variable %in% names(lv_truth), ]
   expect_true(all(p$q0.5 < lv_truth[p$variable] & lv_truth[p$variable] < p$q99.5),
@@ -114,7 +114,7 @@ test_that("predict() uses new forcing data", {
   biomass <- data.frame(day = obs_days, B = sol[, "B"] + stats::rnorm(length(obs_days), 0, 10))
 
   lik <- odebox_create_likelihood(list(
-    B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)")
+    B = list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 50)")
   ))
   m <- rue_model()
   m$states[[1]]$initial <- "normal(1, 1)"
@@ -146,13 +146,14 @@ test_that("a fixed initial state is used as given, in the fit and in predictions
     "tt_growth",
     states = list(
       odebox_create_state("TT", "Thermal time", "Cd", ~ 15, initial = 0),
-      odebox_create_state("B", "Biomass", "g", ~ r * B, initial = "normal(1, 0.5)")
+      odebox_create_state("B", "Biomass", "g", ~ r * B, initial = "normal(1, 0.5)",
+                          initial_constraints = "<lower=0>")
     ),
     parameters = list(odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)", "<lower=0>"))
   )
   lik <- odebox_create_likelihood(list(
-    TT = list(distribution = "normal", link = "identity", error_prior = "normal(0, 5)"),
-    B = list(distribution = "lognormal", link = "log", error_prior = "normal(0, 0.5)")
+    TT = list(distribution = "normal", link = "identity", sigma_prior = "normal(0, 5)"),
+    B = list(distribution = "lognormal", link = "log", sigma_prior = "normal(0, 0.5)")
   ))
   code <- odebox_render_stan(m, odebox_ode_rk45(), lik)
   expect_true("  real<lower=0> z0_B; // initial state of B" %in% code)
@@ -167,7 +168,7 @@ test_that("a fixed initial state is used as given, in the fit and in predictions
                     parallel_chains = 2, iter_warmup = 400, iter_sampling = 400, seed = 1,
                     refresh = 0, show_messages = FALSE, show_exceptions = FALSE)
   s <- summary(fit)
-  expect_equal(s$variable, c("r", "z0_B", "sigma[1]", "sigma[2]"))
+  expect_equal(s$variable, c("r", "z0_B", "sigma_TT", "sigma_B"))
   expect_equal(s$mean[s$variable == "r"], 0.15, tolerance = 0.1)
   expect_equal(s$mean[s$variable == "z0_B"], 1.2, tolerance = 0.2)
 

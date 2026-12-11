@@ -35,14 +35,20 @@ driven by forcing data.
 * Each state's initial value is set by `initial` in `odebox_create_state()`,
   which is required: a prior string when it is estimated, or a number when it
   is known (e.g. `initial = 0` for thermal time at emergence), in which case it
-  is fixed and not a parameter. Its bounds are set by `initial_constraints`.
+  is fixed and not a parameter. Its bounds are set by `initial_constraints`,
+  written like a parameter's constraints; as for parameters, there are none
+  unless given (e.g. `"<lower=0>"`). A state with a logit or probit link must
+  be bounded within 0 and 1.
   An estimated initial state is a parameter named `z0_<state>` (e.g. `z0_W`),
   in summaries and draws; it was the element `z_init[k]` of a vector.
   `odebox_create_likelihood()` now describes the observations only, and rejects
-  unknown fields: `init_error_prior` (which, when omitted, fell back to
-  `error_prior`, the prior on the measurement error) is no longer accepted.
-  Its `init_distribution` and `init_link` are renamed `initial_distribution`
-  and `initial_link`.
+  unknown fields: `init_error_prior` (which, when omitted, fell back to the
+  prior on the measurement error) is no longer accepted. `error_prior` is
+  renamed `sigma_prior`, and `init_distribution` and `init_link` are renamed
+  `initial_distribution` and `initial_link`.
+* Each state's measurement error is a parameter named `sigma_<state>` (e.g.
+  `sigma_W`) in summaries and draws; it was the element `sigma[k]` of an
+  array.
 * Argument names are the same across functions:
   * `odebox_create_model()` takes `states` and `parameters` (were `state` and
     `parms`), and the model object keeps them under those names.
@@ -88,10 +94,6 @@ driven by forcing data.
   the later observations only. This allows `t0` to be a time with no
   measurement, such as planting. A value given is an observation of the
   initial state, not the initial state itself.
-* Initial states take bounds from `initial_constraints` in
-  `odebox_create_state()`, written like a parameter's constraints:
-  positive by default (between 0 and 1 for logit and probit links), `""` for a
-  state that can be negative.
 * The start time was fixed at 0; it is now `t0` (`odebox_fit(t0 = )`), and an
   error is given if an observation is not after it.
 * Default settings of `odebox_ode_bdf()` and `odebox_ode_adams()` generated

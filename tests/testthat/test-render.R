@@ -76,9 +76,9 @@ test_that("predictions follow model state order whatever the likelihood order", 
   code <- render(dep_model(), odebox_ode_rk45(), lik)
   pred <- odebox_render_predict(dep_model(), odebox_ode_rk45(), lik)
   # TT is the third state in the model
-  expect_true(any(grepl("y_pred[i_time, 3] = lognormal_rng(log(z_pred[i_time, 3]), sigma[3]);", pred, fixed = TRUE)))
-  expect_true(any(grepl("y_pred[i_time, 1] = normal_rng(z_pred[i_time, 1], sigma[1]);", pred, fixed = TRUE)))
-  expect_true(any(grepl("y[y_idx[1:N_y[3], 3], 3] ~ lognormal(log(z[y_idx[1:N_y[3], 3], 3]), sigma[3]);", code, fixed = TRUE)))
+  expect_true(any(grepl("y_pred[i_time, 3] = lognormal_rng(log(z_pred[i_time, 3]), sigma_TT);", pred, fixed = TRUE)))
+  expect_true(any(grepl("y_pred[i_time, 1] = normal_rng(z_pred[i_time, 1], sigma_C);", pred, fixed = TRUE)))
+  expect_true(any(grepl("y[y_idx[1:N_y[3], 3], 3] ~ lognormal(log(z[y_idx[1:N_y[3], 3], 3]), sigma_TT);", code, fixed = TRUE)))
 })
 
 test_that("the Euler solver is rendered once, with the model's function name", {

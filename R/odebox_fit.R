@@ -63,9 +63,9 @@
 #'   name = "lv",
 #'   states = list(
 #'     odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u,
-#'                         initial = "lognormal(log(30), 1)"),
+#'                         initial = "lognormal(log(30), 1)", initial_constraints = "<lower=0>"),
 #'     odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v,
-#'                         initial = "lognormal(log(5), 1)")
+#'                         initial = "lognormal(log(5), 1)", initial_constraints = "<lower=0>")
 #'   ),
 #'   parameters = list(
 #'     odebox_create_parameter("alpha", "Prey growth", "1/year", "normal(1, 0.5)", "<lower=0>"),
@@ -74,7 +74,7 @@
 #'     odebox_create_parameter("delta", "Conversion", "1/year", "normal(0.05, 0.05)", "<lower=0>")
 #'   )
 #' )
-#' state_lik <- list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)")
+#' state_lik <- list(distribution = "lognormal", link = "log", sigma_prior = "lognormal(-1, 1)")
 #' lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
 #'
 #' fit <- odebox_fit(lv, lik, odebox_ode_rk45(), data = pelts, time = "year",
@@ -175,7 +175,8 @@ odebox_fit_variables <- function(x) {
 # Parameters of the fitted program, in declaration order, as standalone
 # generated quantities need them
 odebox_sampled_variables <- function(x) {
-  c(vapply(x$model$parameters, function(p) p$name, character(1)), odebox_init_variables(x$model), "sigma")
+  c(vapply(x$model$parameters, function(p) p$name, character(1)), odebox_init_variables(x$model),
+    paste0("sigma_", odebox_state_names(x$model)))
 }
 
 #' @export
@@ -214,7 +215,7 @@ print.odebox_fit <- function(x, ...) {
 #' @param object An `odebox_fit`
 #' @param variables Variables to summarise; by default the model parameters,
 #'   estimated initial states (`z0_<state>`, e.g. `z0_W`) and error
-#'   parameters (`sigma`)
+#'   parameters (`sigma_<state>`)
 #' @param probs Probabilities of the posterior quantiles to report
 #' @param ... Unused
 #' @return A [posterior::draws_summary] data frame with one row per variable:

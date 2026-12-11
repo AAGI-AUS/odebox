@@ -83,7 +83,8 @@ prey_state <- odebox_create_state(
   definition = "Prey population",
   units = "individuals",
   equation = ~ (alpha - beta * v) * u,
-  initial = "lognormal(log(10), 1)"  # prior on the initial value
+  initial = "lognormal(log(10), 1)",  # prior on the initial value
+  initial_constraints = "<lower=0>"   # populations cannot be negative
 )
 
 # Predator population state
@@ -92,7 +93,8 @@ predator_state <- odebox_create_state(
   definition = "Predator population",
   units = "individuals",
   equation = ~ (-gamma + delta * u) * v,
-  initial = "lognormal(log(10), 1)"  # prior on the initial value
+  initial = "lognormal(log(10), 1)",  # prior on the initial value
+  initial_constraints = "<lower=0>"
 )
 
 # Combine states
@@ -175,12 +177,12 @@ lv_likelihood <- odebox_create_likelihood(
     u = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)"  # Observation error
+      sigma_prior = "lognormal(-1, 1)"  # Observation error
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)"  # Observation error
+      sigma_prior = "lognormal(-1, 1)"  # Observation error
     )
   )
 )
@@ -229,7 +231,7 @@ fit
 
 The printout gives the model, solver and data, the sampler diagnostics, and a
 posterior summary of the parameters, initial states (`z0_u`, `z0_v`) and observation
-errors (`sigma`). `summary(fit)` returns the same table as a data frame.
+errors (`sigma_u`, `sigma_v`). `summary(fit)` returns the same table as a data frame.
 
 ## Diagnostics
 
@@ -237,7 +239,7 @@ The draws work with the posterior and bayesplot packages.
 
 ```{r diagnostics, out.width="100%", fig.cap=c("Trace plots: the four chains overlap with no trends, so the sampler has converged.", "Posterior densities: the four chains agree for every parameter.", "Posterior pairs: the four rate parameters are strongly correlated, as faster prey growth (alpha) can be offset by faster predation (beta) and predator death (gamma)."), fig.alt=c("Trace plots of alpha, beta, gamma, delta and the two sigmas", "Posterior densities by chain", "Pairs plot of alpha, beta, gamma and delta")}
 draws <- as_draws_array(fit)
-pars <- c("alpha", "beta", "gamma", "delta", "sigma[1]", "sigma[2]")
+pars <- c("alpha", "beta", "gamma", "delta", "sigma_u", "sigma_v")
 
 mcmc_trace(draws, pars = pars)
 mcmc_dens_overlay(draws, pars = pars)

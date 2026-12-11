@@ -15,7 +15,8 @@ odebox_supported_links <- list(
 #' Create likelihood specification for ODE model states
 #'
 #' Each state's observations follow one of these observation models, where `z`
-#' is the ODE solution for the state and `sigma` its error parameter:
+#' is the ODE solution for the state and `sigma` its measurement error, named
+#' `sigma_<state>` in summaries and draws (e.g. `sigma_W`):
 #'
 #' | distribution | links | model |
 #' |---|---|---|
@@ -33,7 +34,7 @@ odebox_supported_links <- list(
 #' `initial_link` (by default the state's own) and the state's `sigma`.
 #'
 #' @param states Named list with one element per observed state. Each needs
-#'   `distribution`, `link` and `error_prior` (the prior on `sigma`); optional
+#'   `distribution`, `link` and `sigma_prior` (the prior on `sigma`); optional
 #'   are `initial_distribution` and `initial_link`.
 #'
 #' @return A likelihood object for use with [odebox_fit()]
@@ -45,12 +46,12 @@ odebox_supported_links <- list(
 #'     u = list(
 #'       distribution = "lognormal",
 #'       link = "log",
-#'       error_prior = "lognormal(-1, 1)"
+#'       sigma_prior = "lognormal(-1, 1)"
 #'     ),
 #'     v = list(
 #'       distribution = "lognormal",
 #'       link = "log",
-#'       error_prior = "lognormal(-1, 1)"
+#'       sigma_prior = "lognormal(-1, 1)"
 #'     )
 #'   )
 #' )
@@ -66,13 +67,13 @@ odebox_create_likelihood <- function(states) {
   for (state_name in names(states)) {
     spec <- states[[state_name]]
 
-    for (field in c("distribution", "link", "error_prior")) {
+    for (field in c("distribution", "link", "sigma_prior")) {
       if (is.null(spec[[field]])) {
         stop("State ", state_name, " must specify '", field, "'", call. = FALSE)
       }
     }
 
-    allowed <- c("distribution", "link", "error_prior", "initial_distribution", "initial_link")
+    allowed <- c("distribution", "link", "sigma_prior", "initial_distribution", "initial_link")
     unknown <- setdiff(names(spec), allowed)
     if (length(unknown) > 0) {
       hint <- if (any(grepl("^init", unknown))) {
@@ -146,7 +147,7 @@ odebox_link_expression <- function(x, link) {
 #' @param state ODE solution expression, e.g. `"z[y_idx[1:N_y[1], 1], 1]"` or
 #'   `"z_init[1]"`
 #' @param distribution,link Observation model (see [odebox_create_likelihood()])
-#' @param sigma Error parameter expression, e.g. `"sigma[1]"`
+#' @param sigma Error parameter expression, e.g. `"sigma_u"`
 #' @noRd
 odebox_lik_statement <- function(obs, state, distribution, link, sigma) {
   rhs <- switch(distribution,
