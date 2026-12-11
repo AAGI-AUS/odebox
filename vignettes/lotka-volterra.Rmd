@@ -50,10 +50,21 @@ library(odebox)
 
 # Data
 
+The data have one row per year, with the number of hare and lynx pelts traded
+(thousands): one column for the time and one per state.
+
 
 ``` r
 # Load Hudson Bay lynx-hare data
 lynx_hare_data <- read.csv("https://raw.githubusercontent.com/stan-dev/example-models/master/knitr/lotka-volterra/hudson-bay-lynx-hare.csv", skip = 2)
+head(lynx_hare_data)
+#>   Year Lynx Hare
+#> 1 1900  4.0 30.0
+#> 2 1901  6.1 47.2
+#> 3 1902  9.8 70.2
+#> 4 1903 35.2 77.4
+#> 5 1904 59.4 36.3
+#> 6 1905 41.7 20.6
 ```
 
 # Model specification
@@ -302,12 +313,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 34.10679 29.70247 39.23957   22.05160   52.79776
-#> 2    1     u 49.44284 42.72161 57.06264   32.10747   76.00243
-#> 3    2     u 65.87289 55.68757 76.78510   42.08517  102.30154
-#> 4    3     u 65.66669 55.16025 77.50449   42.37155  101.65125
-#> 5    4     u 38.48898 32.14957 45.64392   24.38593   60.68582
-#> 6    5     u 19.29295 16.48555 22.35519   12.55359   30.12293
+#> 1    0     u 34.10679 29.70247 39.23957   22.40887   52.92736
+#> 2    1     u 49.44284 42.72161 57.06264   31.39142   77.35663
+#> 3    2     u 65.87289 55.68757 76.78510   41.88452  101.75895
+#> 4    3     u 65.66669 55.16025 77.50449   42.09482  101.79566
+#> 5    4     u 38.48898 32.14957 45.64392   24.80419   58.70447
+#> 6    5     u 19.29295 16.48555 22.35519   12.40486   29.79523
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))

@@ -63,9 +63,13 @@ source("_theme.R")
 
 # Data
 
+The data have one row per year, with the number of hare and lynx pelts traded
+(thousands): one column for the time and one per state.
+
 ```{r dataset}
 # Load Hudson Bay lynx-hare data
 lynx_hare_data <- read.csv("https://raw.githubusercontent.com/stan-dev/example-models/master/knitr/lotka-volterra/hudson-bay-lynx-hare.csv", skip = 2)
+head(lynx_hare_data)
 ```
 
 # Model specification

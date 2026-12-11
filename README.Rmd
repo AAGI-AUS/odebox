@@ -29,15 +29,6 @@ often written as ODEs driven by weather or other inputs. With odebox you
 describe the model in R, and odebox writes the Stan code, fits the model and
 returns summaries, plots and predictions.
 
-## Features
-
-- Models written in R, with priors and bounds for each parameter
-- Forcing data such as daily weather
-- Normal, lognormal and gamma likelihoods for each observed state
-- Stan's ODE solvers and a fixed-step Euler solver
-- Predictions at new times or under new weather, without refitting
-- Access to the generated Stan code, and export to deSolve
-
 ## Installation
 
 odebox uses [cmdstanr](https://mc-stan.org/cmdstanr/) and CmdStan, which are
