@@ -1,0 +1,171 @@
+# odebox
+
+> A toolbox for building and fitting ordinary differential equation
+> (ODE) models in Stan.
+
+Process-based models of crop growth, phenology and ecological dynamics
+are often written as ODEs driven by weather or other inputs. With odebox
+you describe the model in R, and odebox writes the Stan code, fits the
+model and returns summaries, plots and predictions.
+
+## Installation
+
+odebox uses [cmdstanr](https://mc-stan.org/cmdstanr/) and CmdStan, which
+are installed separately:
+
+``` r
+
+install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
+cmdstanr::install_cmdstan()
+
+remotes::install_github("jafernandez01/odebox")
+```
+
+## Getting started
+
+The vignettes walk through complete examples, each adding one step to
+the previous one:
+
+1.  Lotka-Volterra: a first ODE model
+2.  Soybean growth: fitting many plots
+3.  Crop growth: adding weather forcing
+
+This is a first version: each fit covers one time series, such as one
+plot. Fitting many series together, with parameters that vary between
+groups such as varieties or sites, is in development.
+
+## Citation
+
+To cite odebox, use `citation("odebox")`.
+
+As odebox acts as an interface to Stan, please additionally cite:
+
+> Carpenter B., Gelman A., Hoffman M. D., Lee D., Goodrich B.,
+> Betancourt M., Brubaker M., Guo J., Li P., and Riddell A. (2017).
+> Stan: A probabilistic programming language. *Journal of Statistical
+> Software*, 76(1). <https://doi.org/10.18637/jss.v076.i01>
+
+## License
+
+This package is licensed under the [GNU General Public License
+(GPL)](https://jafernandez01.github.io/odebox/LICENSE.md) (\>= 3). It
+includes code adapted from odemodeling under the BSD 3-Clause License;
+see `inst/COPYRIGHTS`.
+
+## Acknowledgments
+
+odebox adapts code from, and builds on design patterns of, the following
+packages:
+
+- [**odemodeling**](https://github.com/jtimonen/odemodeling) by Juho
+  Timonen (BSD 3-Clause License): the ODE solver classes and the Euler
+  solver Stan template are adapted from this package (see
+  `inst/COPYRIGHTS`)
+- [**csmstan**](https://github.com/palderman/csmstan) by Phillip D.
+  Alderman (BSD 3-Clause License): Stan code generation approaches
+- [**csmbuilder**](https://github.com/palderman/csmbuilder) (formerly
+  csmdeveloper) by Phillip D. Alderman and Pratishtha Poudel (GPL-3
+  License): model specification functions
+
+We gratefully acknowledge their contributions to the R modeling
+ecosystem.
+
+# Package index
+
+## Build a model
+
+Declare the states, parameters, forcing variables and helper functions,
+combine them into a model, and describe how each state is observed.
+
+- [`odebox_create_state()`](https://jafernandez01.github.io/odebox/reference/odebox_create_state.md)
+  : Create an odebox ODE state variable
+- [`odebox_create_parameter()`](https://jafernandez01.github.io/odebox/reference/odebox_create_parameter.md)
+  : Create an odebox ODE parameter with prior
+- [`odebox_create_forcing()`](https://jafernandez01.github.io/odebox/reference/odebox_create_forcing.md)
+  : Create an odebox forcing variable
+- [`odebox_create_function()`](https://jafernandez01.github.io/odebox/reference/odebox_create_function.md)
+  : Create a helper function for rate equations
+- [`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md)
+  : Create an odebox ODE model object
+- [`odebox_create_likelihood()`](https://jafernandez01.github.io/odebox/reference/odebox_create_likelihood.md)
+  : Create likelihood specification for ODE model states
+- [`print(`*`<odebox_forcing>`*`)`](https://jafernandez01.github.io/odebox/reference/print.odebox_forcing.md)
+  : Print method for odebox forcing variables
+
+## Choose an ODE solver
+
+Stan’s adaptive solvers and a fixed-step Euler solver.
+
+- [`odebox_ode_rk45()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_rk45.md)
+  : Create ode_rk45 solver
+- [`odebox_ode_bdf()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_bdf.md)
+  : Create ode_bdf solver
+- [`odebox_ode_adams()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_adams.md)
+  : Create ode_adams solver
+- [`odebox_ode_ckrk()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_ckrk.md)
+  : Create ode_ckrk solver
+- [`odebox_ode_euler()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_euler.md)
+  : Create ode_euler solver with fixed time step
+
+## Fit a model
+
+Generate, compile and sample the Stan program in one call.
+
+- [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
+  : Fit an odebox model with Stan
+
+## Work with a fit
+
+Methods for the `odebox_fit` object returned by
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md).
+
+- [`summary(`*`<odebox_fit>`*`)`](https://jafernandez01.github.io/odebox/reference/summary.odebox_fit.md)
+  : Summarise the posterior of an odebox fit
+- [`plot(`*`<odebox_fit>`*`)`](https://jafernandez01.github.io/odebox/reference/plot.odebox_fit.md)
+  : Plot an odebox fit
+- [`predict(`*`<odebox_fit>`*`)`](https://jafernandez01.github.io/odebox/reference/predict.odebox_fit.md)
+  : Predict from an odebox fit
+- [`as_draws(`*`<odebox_fit>`*`)`](https://jafernandez01.github.io/odebox/reference/as_draws.odebox_fit.md)
+  [`as_draws_array(`*`<odebox_fit>`*`)`](https://jafernandez01.github.io/odebox/reference/as_draws.odebox_fit.md)
+  [`as_draws_df(`*`<odebox_fit>`*`)`](https://jafernandez01.github.io/odebox/reference/as_draws.odebox_fit.md)
+  : Posterior draws of an odebox fit
+- [`odebox_stancode()`](https://jafernandez01.github.io/odebox/reference/odebox_stancode.md)
+  : Stan code of an odebox fit
+
+## Stan code and data
+
+The steps of
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
+on their own, to read, edit or run the Stan program with other tools.
+
+- [`odebox_render_stan()`](https://jafernandez01.github.io/odebox/reference/odebox_render_stan.md)
+  : Render complete Stan model using odebox framework
+- [`odebox_prepare_data()`](https://jafernandez01.github.io/odebox/reference/odebox_prepare_data.md)
+  : Prepare data for odebox Stan models
+
+## Simulate with deSolve
+
+- [`odebox_render_desolve()`](https://jafernandez01.github.io/odebox/reference/odebox_render_desolve.md)
+  : Render deSolve-compatible function from ODEBox model
+
+## Data
+
+A simulated wheat season, used in the vignettes.
+
+- [`wheat_radiation`](https://jafernandez01.github.io/odebox/reference/wheat_radiation.md)
+  : Simulated wheat season: daily solar radiation
+- [`wheat_biomass`](https://jafernandez01.github.io/odebox/reference/wheat_biomass.md)
+  : Simulated wheat season: weekly above-ground biomass
+
+# Articles
+
+### Vignettes
+
+In order, each adds one thing to the previous one.
+
+- [Lotka-Volterra: a first ODE
+  model](https://jafernandez01.github.io/odebox/articles/lotka-volterra.md):
+- [Soybean growth: fitting many
+  plots](https://jafernandez01.github.io/odebox/articles/soybean-growth.md):
+- [Crop growth: adding weather
+  forcing](https://jafernandez01.github.io/odebox/articles/crop-growth-with-forcing.md):

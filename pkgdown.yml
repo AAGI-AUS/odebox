@@ -1,0 +1,11 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  crop-growth-with-forcing: crop-growth-with-forcing.html
+  lotka-volterra: lotka-volterra.html
+  soybean-growth: soybean-growth.html
+last_built: 2026-12-11T07:28Z
+urls:
+  reference: https://jafernandez01.github.io/odebox/reference
+  article: https://jafernandez01.github.io/odebox/articles
