@@ -27,16 +27,20 @@ odebox_supported_links <- list(
 #' observations must be on the transformed scale.
 #'
 #' The initial state of each state variable (at `t0`) is a parameter with
-#' prior `init_prior`. The observed initial values (the `initial_conditions`
-#' given to [odebox_fit()]) enter the likelihood as observations at `t0`, with
-#' distribution `init_distribution` and link `init_link` (by default the
-#' state's own) and the state's `sigma`. Initial states are constrained to be
-#' positive.
+#' prior `init_prior` and bounds `init_constraints`, written like a parameter's
+#' constraints. By default it is positive (`"<lower=0>"`), or between 0 and 1
+#' when a logit or probit link needs it; use `""` for a state that can be
+#' negative. With a lower bound, a prior such as `"normal(0.01, 0.01)"` is
+#' truncated at it. Values observed at `t0` (the `initial_conditions` given to
+#' [odebox_fit()], optional) enter the likelihood as observations of the initial
+#' state, with distribution `init_distribution` and link `init_link` (by default
+#' the state's own) and the state's `sigma`.
 #'
 #' @param states Named list where each element specifies likelihood for a
 #'   state variable. Each state needs `distribution`, `link`, `error_prior`
 #'   (the prior on `sigma`) and `init_prior` (the prior on the initial state).
-#'   Optional: `init_distribution`, `init_link`. `init_error_prior`, the
+#'   Optional: `init_constraints`, `init_distribution`, `init_link`.
+#'   `init_error_prior`, the
 #'   former name of `init_prior`, is accepted with a warning.
 #'
 #' @return A likelihood object for use with [odebox_fit()]
@@ -94,6 +98,14 @@ odebox_create_likelihood <- function(states) {
 
     odebox_check_observation_model(spec$distribution, spec$link, state_name)
     odebox_check_observation_model(spec$init_distribution, spec$init_link, state_name, "initial ")
+
+    # Bounds of the initial state, as for a parameter: positive by default, or
+    # between 0 and 1 when a logit or probit link needs it
+    if (is.null(spec$init_constraints)) {
+      unit_interval <- any(c(spec$link, spec$init_link) %in% c("logit", "probit"))
+      spec$init_constraints <- if (unit_interval) "<lower=0, upper=1>" else "<lower=0>"
+    }
+    odebox_parse_init_constraints(spec$init_constraints, state_name)
     states[[state_name]] <- spec
   }
 

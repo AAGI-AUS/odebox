@@ -299,12 +299,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 33.92374 29.31186 38.95639   21.49101   52.02808
-#> 2    1     u 49.26605 42.42450 57.22247   31.48562   76.12785
-#> 3    2     u 65.79206 55.81883 77.36066   42.77540  104.15799
-#> 4    3     u 65.78018 55.16373 78.08667   41.02770  102.57770
-#> 5    4     u 38.61023 32.26302 45.81042   24.55956   59.44245
-#> 6    5     u 19.31132 16.56744 22.47185   12.34151   30.40107
+#> 1    0     u 33.92374 29.31186 38.95639   22.17331   51.51634
+#> 2    1     u 49.26605 42.42450 57.22247   31.73683   76.52239
+#> 3    2     u 65.79206 55.81883 77.36066   40.83926  102.67611
+#> 4    3     u 65.78018 55.16373 78.08667   42.36850  101.53440
+#> 5    4     u 38.61023 32.26302 45.81042   24.95349   60.74407
+#> 6    5     u 19.31132 16.56744 22.47185   12.40134   29.75461
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
@@ -340,7 +340,8 @@ odebox_stancode(fit)
 #>   int<lower=0> N; // number of time points
 #>   array[N] real ts; // time points
 #>   real t0; // time of the initial conditions
-#>   array[2] real y_init; // initial observations
+#>   array[2] real y_init; // observations at t0 (0 where not measured)
+#>   array[2] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0
 #>   array[N, 2] real y; // observed data (0 where missing)
 #>   array[2] int<lower=0, upper=N> N_y; // observed values per state
 #>   array[N, 2] int<lower=0, upper=N> y_idx; // rows observed for each state
@@ -383,9 +384,9 @@ odebox_stancode(fit)
 #> 
 #>   // Initial condition priors and likelihood
 #>   z_init[1] ~ lognormal(log(10), 1);
-#>   y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
+#>   if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
 #>   z_init[2] ~ lognormal(log(10), 1);
-#>   y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
+#>   if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
 #> 
 #>   // Observation likelihood
 #>   y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
@@ -475,9 +476,9 @@ stan_data <- odebox_prepare_data(
 )
 names(stan_data)
 #>  [1] "N_full"        "ts_full"       "N"             "ts"           
-#>  [5] "obs_idx"       "t0"            "y_init"        "y"            
-#>  [9] "N_y"           "y_idx"         "rel_tol"       "abs_tol"      
-#> [13] "max_num_steps"
+#>  [5] "obs_idx"       "t0"            "y_init"        "y_init_obs"   
+#>  [9] "y"             "N_y"           "y_idx"         "rel_tol"      
+#> [13] "abs_tol"       "max_num_steps"
 ```
 
 The file and the data then work with cmdstanr directly. With the same settings

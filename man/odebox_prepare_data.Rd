@@ -28,7 +28,8 @@ odebox_prepare_data(
 \item{state_mapping}{Named vector mapping model state names to observation columns
 If NULL, assumes column names match model state names}
 
-\item{initial_conditions}{Named vector of initial values for state variables}
+\item{initial_conditions}{Optional named numeric vector of values observed at
+\code{t0}. States left out or \code{NA} were not measured at \code{t0}}
 
 \item{forcing_data}{Optional tibble with independent variable and forcing variables}
 

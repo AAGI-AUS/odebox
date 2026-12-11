@@ -10,7 +10,8 @@ odebox_create_likelihood(states)
 \item{states}{Named list where each element specifies likelihood for a
 state variable. Each state needs \code{distribution}, \code{link}, \code{error_prior}
 (the prior on \code{sigma}) and \code{init_prior} (the prior on the initial state).
-Optional: \code{init_distribution}, \code{init_link}. \code{init_error_prior}, the
+Optional: \code{init_constraints}, \code{init_distribution}, \code{init_link}.
+\code{init_error_prior}, the
 former name of \code{init_prior}, is accepted with a warning.}
 }
 \value{
@@ -33,11 +34,14 @@ With \code{"log"}, \code{"logit"} or \code{"probit"} links on a normal distribut
 observations must be on the transformed scale.
 
 The initial state of each state variable (at \code{t0}) is a parameter with
-prior \code{init_prior}. The observed initial values (the \code{initial_conditions}
-given to \code{\link[=odebox_fit]{odebox_fit()}}) enter the likelihood as observations at \code{t0}, with
-distribution \code{init_distribution} and link \code{init_link} (by default the
-state's own) and the state's \code{sigma}. Initial states are constrained to be
-positive.
+prior \code{init_prior} and bounds \code{init_constraints}, written like a parameter's
+constraints. By default it is positive (\code{"<lower=0>"}), or between 0 and 1
+when a logit or probit link needs it; use \code{""} for a state that can be
+negative. With a lower bound, a prior such as \code{"normal(0.01, 0.01)"} is
+truncated at it. Values observed at \code{t0} (the \code{initial_conditions} given to
+\code{\link[=odebox_fit]{odebox_fit()}}, optional) enter the likelihood as observations of the initial
+state, with distribution \code{init_distribution} and link \code{init_link} (by default
+the state's own) and the state's \code{sigma}.
 }
 \examples{
 likelihood <- odebox_create_likelihood(

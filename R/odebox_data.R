@@ -14,7 +14,8 @@
 #' @param indep_col Name of independent variable column (default: "time")
 #' @param state_mapping Named vector mapping model state names to observation columns
 #'                      If NULL, assumes column names match model state names
-#' @param initial_conditions Named vector of initial values for state variables
+#' @param initial_conditions Optional named numeric vector of values observed at
+#'   `t0`. States left out or `NA` were not measured at `t0`
 #' @param forcing_data Optional tibble with independent variable and forcing variables
 #' @param forcing_mapping Named vector mapping model forcing names to forcing_data columns
 #'                        If NULL, assumes column names match model forcing names
@@ -115,18 +116,17 @@ odebox_prepare_data <- function(model,
     state_cols <- state_mapping
   }
 
-  # Validate initial conditions
-  if (is.null(initial_conditions)) {
-    stop("initial_conditions must be provided as a named vector")
+  # Observed values at t0: optional. A state left out or NA was not measured at
+  # t0; its initial state is then informed by its prior and the later data
+  if (is.null(initial_conditions)) initial_conditions <- stats::setNames(numeric(0), character(0))
+  if (!is.numeric(initial_conditions) || (length(initial_conditions) > 0 && is.null(names(initial_conditions)))) {
+    stop("initial_conditions must be a named numeric vector of values observed at t0",
+         call. = FALSE)
   }
-
-  if (!is.numeric(initial_conditions) || is.null(names(initial_conditions))) {
-    stop("initial_conditions must be a named numeric vector")
-  }
-
-  missing_init_states <- setdiff(state_names, names(initial_conditions))
-  if (length(missing_init_states) > 0) {
-    stop("Missing initial conditions for states: ", paste(missing_init_states, collapse = ", "))
+  unknown_init <- setdiff(names(initial_conditions), state_names)
+  if (length(unknown_init) > 0) {
+    stop("initial_conditions has unknown states: ", paste(unknown_init, collapse = ", "),
+         call. = FALSE)
   }
 
   # Auto-determine full range from forcing data or observations with better validation
@@ -353,12 +353,17 @@ prepare_observation_data <- function(observations, indep_col, state_names, state
   y_matrix[!observed] <- 0
 
   # Create initial conditions vector in model order
-  y_init <- initial_conditions[state_names]
+  y_init <- stats::setNames(rep(NA_real_, length(state_names)), state_names)
+  given <- intersect(names(initial_conditions), state_names)
+  y_init[given] <- initial_conditions[given]
+  y_init_obs <- as.integer(!is.na(y_init))
+  y_init[is.na(y_init)] <- 0
 
   list(
     N = length(obs_times),
     ts = as.array(obs_times),
-    y_init = as.array(y_init),
+    y_init = as.array(unname(y_init)),
+    y_init_obs = as.array(y_init_obs),
     y = unname(y_matrix),
     N_y = as.array(unname(as.integer(N_y))),
     y_idx = y_idx
@@ -381,6 +386,7 @@ create_stan_data_structure <- function(obs_data, forcing_arrays, N_full, ts_full
     obs_idx = obs_data$obs_idx,
     t0 = obs_data$t0,
     y_init = obs_data$y_init,
+    y_init_obs = obs_data$y_init_obs,
     y = obs_data$y,
     N_y = obs_data$N_y,
     y_idx = obs_data$y_idx

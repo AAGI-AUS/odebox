@@ -26,7 +26,8 @@
         int<lower=0> N; // number of time points
         array[N] real ts; // time points
         real t0; // time of the initial conditions
-        array[2] real y_init; // initial observations
+        array[2] real y_init; // observations at t0 (0 where not measured)
+        array[2] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0
         array[N, 2] real y; // observed data (0 where missing)
         array[2] int<lower=0, upper=N> N_y; // observed values per state
         array[N, 2] int<lower=0, upper=N> y_idx; // rows observed for each state
@@ -69,9 +70,9 @@
       
         // Initial condition priors and likelihood
         z_init[1] ~ lognormal(log(30), 1);
-        y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
+        if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
         z_init[2] ~ lognormal(log(5), 1);
-        y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
+        if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
       
         // Observation likelihood
         y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
@@ -128,7 +129,8 @@
         array[N] real ts; // observation time points
         array[N] int<lower=1, upper=N_full> obs_idx; // position of each observation in ts_full
         real t0; // time of the initial conditions
-        array[2] real y_init; // initial observations
+        array[2] real y_init; // observations at t0 (0 where not measured)
+        array[2] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0
         array[N, 2] real y; // observed data (0 where missing)
         array[2] int<lower=0, upper=N> N_y; // observed values per state
         array[N, 2] int<lower=0, upper=N> y_idx; // rows observed for each state
@@ -175,9 +177,9 @@
       
         // Initial condition priors and likelihood
         z_init[1] ~ lognormal(log(30), 1);
-        y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
+        if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
         z_init[2] ~ lognormal(log(5), 1);
-        y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
+        if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
       
         // Observation likelihood
         y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
@@ -278,7 +280,8 @@
         int<lower=0> N; // number of time points
         array[N] real ts; // time points
         real t0; // time of the initial conditions
-        array[1] real y_init; // initial observations
+        array[1] real y_init; // observations at t0 (0 where not measured)
+        array[1] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0
         array[N, 1] real y; // observed data (0 where missing)
         array[1] int<lower=0, upper=N> N_y; // observed values per state
         array[N, 1] int<lower=0, upper=N> y_idx; // rows observed for each state
@@ -321,7 +324,7 @@
       
         // Initial condition priors and likelihood
         z_init[1] ~ normal(5, 5);
-        y_init[1] ~ normal(z_init[1], sigma[1]);
+        if (y_init_obs[1]) y_init[1] ~ normal(z_init[1], sigma[1]);
       
         // Observation likelihood
         y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma[1]);
@@ -389,7 +392,8 @@
         int<lower=0> N; // number of time points
         array[N] real ts; // time points
         real t0; // time of the initial conditions
-        array[3] real y_init; // initial observations
+        array[3] real y_init; // observations at t0 (0 where not measured)
+        array[3] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0
         array[N, 3] real y; // observed data (0 where missing)
         array[3] int<lower=0, upper=N> N_y; // observed values per state
         array[N, 3] int<lower=0, upper=N> y_idx; // rows observed for each state
@@ -436,11 +440,11 @@
       
         // Initial condition priors and likelihood
         z_init[1] ~ normal(0, 1);
-        y_init[1] ~ normal(z_init[1], sigma[1]);
+        if (y_init_obs[1]) y_init[1] ~ normal(z_init[1], sigma[1]);
         z_init[2] ~ normal(0, 1);
-        y_init[2] ~ normal(z_init[2], sigma[2]);
+        if (y_init_obs[2]) y_init[2] ~ normal(z_init[2], sigma[2]);
         z_init[3] ~ normal(0, 10);
-        y_init[3] ~ normal(z_init[3], sigma[3]);
+        if (y_init_obs[3]) y_init[3] ~ normal(z_init[3], sigma[3]);
       
         // Observation likelihood
         y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma[1]);

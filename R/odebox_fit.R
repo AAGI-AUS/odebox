@@ -25,8 +25,13 @@
 #'   missing value (`NA`) leaves out only that state's observation at that time;
 #'   rows where every state is missing are dropped. Other columns are ignored
 #' @param time Name of the time column in `data` (and in `forcing`)
-#' @param initial_conditions Named numeric vector of observed values at `t0`,
-#'   one per state
+#' @param initial_conditions Optional named numeric vector of values observed
+#'   at `t0`. These are measurements, not the initial state itself: the initial
+#'   state of each state is a parameter, `z_init`, with prior `init_prior`, and
+#'   a value given here is an observation of it with the same measurement error
+#'   as the later observations. Leave a state out (or use `NA`), or leave the
+#'   argument out, when it was not measured at `t0`; its initial state is then
+#'   informed by its prior and the later data
 #' @param forcing Data frame with the time column and one column per forcing
 #'   variable; required when the model has forcing variables
 #' @param state_mapping Named character vector mapping model state names to
@@ -71,7 +76,7 @@
 #' }
 #' @export
 odebox_fit <- function(model, likelihood, solver = odebox_ode_rk45(), data, time = "time",
-                       initial_conditions, forcing = NULL, state_mapping = NULL,
+                       initial_conditions = NULL, forcing = NULL, state_mapping = NULL,
                        forcing_mapping = NULL, t0 = 0, verbose = TRUE, ...) {
   if (!inherits(model, "odebox_model")) {
     stop("model must be created with odebox_create_model()", call. = FALSE)
@@ -81,10 +86,6 @@ odebox_fit <- function(model, likelihood, solver = odebox_ode_rk45(), data, time
   }
   if (!inherits(solver, "odeboxOdeSolver")) {
     stop("solver must be created with odebox_ode_rk45(), odebox_ode_euler(), etc.", call. = FALSE)
-  }
-  if (missing(initial_conditions)) {
-    stop("initial_conditions must be provided as a named vector, one value per state",
-         call. = FALSE)
   }
   odebox_require_cmdstan()
 
@@ -374,7 +375,9 @@ plot.odebox_fit <- function(x, type = "full", interval = 0.9, ...) {
   for (k in seq_len(ncol(y))) {
     y[setdiff(seq_len(nrow(y)), x$stan_data$y_idx[seq_len(x$stan_data$N_y[k]), k]), k] <- NA
   }
-  y <- rbind(as.numeric(x$stan_data$y_init), y)
+  y_init <- as.numeric(x$stan_data$y_init)
+  y_init[as.numeric(x$stan_data$y_init_obs) == 0] <- NA
+  y <- rbind(y_init, y)
   obs <- data.frame(
     time = rep(c(x$t0, as.numeric(x$stan_data$ts)), times = length(state_names)),
     state = factor(rep(state_names, each = nrow(y)), levels = state_names, labels = labels),

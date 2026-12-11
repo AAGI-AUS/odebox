@@ -10,7 +10,7 @@ odebox_fit(
   solver = odebox_ode_rk45(),
   data,
   time = "time",
-  initial_conditions,
+  initial_conditions = NULL,
   forcing = NULL,
   state_mapping = NULL,
   forcing_mapping = NULL,
@@ -33,8 +33,13 @@ rows where every state is missing are dropped. Other columns are ignored}
 
 \item{time}{Name of the time column in \code{data} (and in \code{forcing})}
 
-\item{initial_conditions}{Named numeric vector of observed values at \code{t0},
-one per state}
+\item{initial_conditions}{Optional named numeric vector of values observed
+at \code{t0}. These are measurements, not the initial state itself: the initial
+state of each state is a parameter, \code{z_init}, with prior \code{init_prior}, and
+a value given here is an observation of it with the same measurement error
+as the later observations. Leave a state out (or use \code{NA}), or leave the
+argument out, when it was not measured at \code{t0}; its initial state is then
+informed by its prior and the later data}
 
 \item{forcing}{Data frame with the time column and one column per forcing
 variable; required when the model has forcing variables}

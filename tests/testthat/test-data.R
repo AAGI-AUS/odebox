@@ -84,8 +84,24 @@ test_that("input errors are reported", {
   expect_error(odebox_prepare_data(lv_model(), lv_obs, initial_conditions = lv_init, verbose = FALSE),
                "not found in observations: u, v")
   expect_error(odebox_prepare_data(lv_model(), lv_obs, state_mapping = c(u = "hare", v = "lynx"),
-                                   initial_conditions = c(u = 1), verbose = FALSE),
-               "Missing initial conditions for states: v")
+                                   initial_conditions = c(u = 1, w = 2), verbose = FALSE),
+               "unknown states: w")
+})
+
+test_that("observations at t0 are optional, per state", {
+  map <- c(u = "hare", v = "lynx")
+  none <- odebox_prepare_data(lv_model(), lv_obs, state_mapping = map, verbose = FALSE)
+  expect_equal(as.integer(none$y_init_obs), c(0L, 0L))
+  expect_false(anyNA(none$y_init))
+
+  only_v <- odebox_prepare_data(lv_model(), lv_obs, state_mapping = map,
+                                initial_conditions = c(v = 4), verbose = FALSE)
+  expect_equal(as.integer(only_v$y_init_obs), c(0L, 1L))
+  expect_equal(as.numeric(only_v$y_init), c(0, 4))
+
+  na_u <- odebox_prepare_data(lv_model(), lv_obs, state_mapping = map,
+                              initial_conditions = c(u = NA, v = 4), verbose = FALSE)
+  expect_equal(na_u$y_init_obs, only_v$y_init_obs)
 })
 
 test_that("a missing value removes only that state's observation, not the row", {

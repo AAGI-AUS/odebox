@@ -54,6 +54,15 @@ driven by forcing data.
 
 ## Bug fixes
 
+* `initial_conditions` is optional, per state: a state left out (or `NA`) was
+  not measured at `t0`, and its initial state is informed by `init_prior` and
+  the later observations only. This allows `t0` to be a time with no
+  measurement, such as planting. A value given is an observation of the
+  initial state, not the initial state itself.
+* Initial states take bounds from `init_constraints` in
+  `odebox_create_likelihood()`, written like a parameter's constraints:
+  positive by default (between 0 and 1 for logit and probit links), `""` for a
+  state that can be negative.
 * The start time was fixed at 0; it is now `t0` (`odebox_fit(t0 = )`), and an
   error is given if an observation is not after it.
 * Default settings of `odebox_ode_bdf()` and `odebox_ode_adams()` generated
@@ -93,10 +102,9 @@ driven by forcing data.
 
 * Each fit is one time series (e.g. one plot). Several series in one model and
   parameters that vary between groups are in development.
-* The initial values given to `odebox_fit()` are treated as observations at
-  `t0`, with the same measurement error as the other observations.
-* Initial states are constrained to be positive, so states that can be
-  negative are not supported yet.
+* Values observed at `t0` (`initial_conditions`) have the same measurement
+  error as the other observations, and an initial state cannot be fixed at a
+  known value.
 
 # odebox 0.1.0
 

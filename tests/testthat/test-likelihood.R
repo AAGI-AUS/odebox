@@ -61,3 +61,26 @@ test_that("the likelihood must cover exactly the model's states", {
   extra <- odebox_create_likelihood(c(lv_likelihood()$states, list(w = lv_likelihood()$states$u)))
   expect_error(odebox_render_stan(lv_model(), odebox_ode_rk45(), likelihood = extra), "unknown.*w")
 })
+
+test_that("initial states take bounds from init_constraints, by default positive", {
+  spec <- function(...) list(distribution = "normal", link = "identity",
+                             error_prior = "normal(0, 1)", init_prior = "normal(1, 1)", ...)
+  lik <- odebox_create_likelihood(list(u = spec(), v = spec(init_constraints = "")))
+  expect_equal(lik$states$u$init_constraints, "<lower=0>")
+  unit <- odebox_create_likelihood(list(u = list(distribution = "normal", link = "logit",
+                                                 error_prior = "normal(0, 1)", init_prior = "beta(2, 2)")))
+  expect_equal(unit$states$u$init_constraints, "<lower=0, upper=1>")
+
+  same <- odebox_render_stan(lv_model(), odebox_ode_rk45(),
+                             likelihood = odebox_create_likelihood(list(u = spec(), v = spec())))
+  expect_true("  vector<lower=0>[2] z_init; // initial state" %in% same)
+  mixed <- odebox_render_stan(lv_model(), odebox_ode_rk45(), likelihood = odebox_create_likelihood(
+    list(u = spec(init_constraints = ""), v = spec(init_constraints = "<lower=0, upper=100>"))))
+  expect_true(paste0("  vector<lower=[negative_infinity(), 0]', upper=[positive_infinity(), 100]'>[2]",
+                     " z_init; // initial state") %in% mixed)
+
+  for (bad in list("lower=0", "<lower=a>", "<offset=1>", "<lower=2, upper=1>", c("<lower=0>", ""))) {
+    expect_error(odebox_create_likelihood(list(u = spec(init_constraints = bad), v = spec())),
+                 "init_constraints must be")
+  }
+})

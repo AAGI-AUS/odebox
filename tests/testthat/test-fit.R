@@ -2,7 +2,8 @@ test_that("odebox_fit() checks its inputs before running Stan", {
   expect_error(odebox_fit(list(), lv_likelihood()), "odebox_create_model")
   expect_error(odebox_fit(lv_model(), list()), "odebox_create_likelihood")
   expect_error(odebox_fit(lv_model(), lv_likelihood(), solver = "rk45"), "solver must be created")
-  expect_error(odebox_fit(lv_model(), lv_likelihood(), data = data.frame()), "initial_conditions")
+  expect_error(odebox_fit(lv_model(), lv_likelihood(), data = data.frame(time = 1, u = 1, v = 1),
+                          initial_conditions = c(w = 1)), "unknown states: w")
 })
 
 # Simulated Lotka-Volterra data, fitted once and shared by the tests below

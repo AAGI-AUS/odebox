@@ -24,7 +24,8 @@ r_log_density <- function(p, d, dens_a, dens_b) {
   stats::dnorm(p$k, 0.5, 0.2, log = TRUE) +
     sum(stats::dnorm(p$sigma, 0, 1, log = TRUE)) +
     stats::dnorm(p$z_init[1], 5, 2, log = TRUE) + stats::dnorm(p$z_init[2], 1, 1, log = TRUE) +
-    dens_a(d$y_init[1], p$z_init[1], p$sigma[1]) + dens_b(d$y_init[2], p$z_init[2], p$sigma[2]) +
+    (if (d$y_init_obs[1] == 1) dens_a(d$y_init[1], p$z_init[1], p$sigma[1]) else 0) +
+    (if (d$y_init_obs[2] == 1) dens_b(d$y_init[2], p$z_init[2], p$sigma[2]) else 0) +
     sum(dens_a(d$y[rows(d, 1), 1], z[rows(d, 1), 1], p$sigma[1])) +
     sum(dens_b(d$y[rows(d, 2), 2], z[rows(d, 2), 2], p$sigma[2]))
 }
@@ -32,7 +33,8 @@ r_log_density <- function(p, d, dens_a, dens_b) {
 # Rows where state k was observed
 rows <- function(d, k) d$y_idx[seq_len(d$N_y[k]), k]
 
-check_density <- function(spec_a, spec_b, dens_a, dens_b, y) {
+check_density <- function(spec_a, spec_b, dens_a, dens_b, y, init = c(a = 4.6, b = 1.3),
+                          points = NULL) {
   lik <- odebox_create_likelihood(list(
     a = c(spec_a, list(error_prior = "normal(0, 1)", init_prior = "normal(5, 2)")),
     b = c(spec_b, list(error_prior = "normal(0, 1)", init_prior = "normal(1, 1)"))
@@ -41,10 +43,10 @@ check_density <- function(spec_a, spec_b, dens_a, dens_b, y) {
   code <- odebox_render_stan(decay_model(), solver, likelihood = lik, include_predictions = "none")
   mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE,
                                  compile_model_methods = TRUE)
-  d <- odebox_prepare_data(decay_model(), y, initial_conditions = c(a = 4.6, b = 1.3),
+  d <- odebox_prepare_data(decay_model(), y, initial_conditions = init,
                            solver = solver, verbose = FALSE)
 
-  points <- list(
+  points <- points %||% list(
     list(k = 0.4, z_init = c(5, 1), sigma = c(0.2, 0.3)),
     list(k = 0.7, z_init = c(4.2, 1.5), sigma = c(0.5, 0.1)),
     list(k = 0.3, z_init = c(6, 0.8), sigma = c(0.1, 0.6))
@@ -114,5 +116,37 @@ test_that("missing values leave out only that state's observation", {
     function(y, z, s) stats::dgamma(y, shape = 1 / s^2, rate = 1 / (s^2 * z), log = TRUE),
     function(y, z, s) stats::dlnorm(y, log(z), s, log = TRUE),
     obs_na
+  )
+})
+
+test_that("a state not measured at t0 has no observation term for its initial state", {
+  skip_on_cran()
+  skip_if_no_cmdstan()
+  check_density(
+    list(distribution = "lognormal", link = "log"),
+    list(distribution = "normal", link = "identity"),
+    function(y, z, s) stats::dlnorm(y, log(z), s, log = TRUE),
+    function(y, z, s) stats::dnorm(y, z, s, log = TRUE),
+    obs, init = c(b = 1.3)
+  )
+})
+
+test_that("an unbounded initial state can be negative, next to a bounded one", {
+  skip_on_cran()
+  skip_if_no_cmdstan()
+  # a starts below zero (allowed with init_constraints = ""); b is bounded
+  # within (0, 10). Priors truncated at fixed bounds differ from R's densities
+  # by a constant, so differences in log density still match.
+  check_density(
+    list(distribution = "normal", link = "identity", init_constraints = ""),
+    list(distribution = "normal", link = "identity", init_constraints = "<lower=0, upper=10>"),
+    function(y, z, s) stats::dnorm(y, z, s, log = TRUE),
+    function(y, z, s) stats::dnorm(y, z, s, log = TRUE),
+    transform(obs, a = -obs$a), init = c(a = -4.6, b = 1.3),
+    points = list(
+      list(k = 0.4, z_init = c(-5, 1), sigma = c(0.2, 0.3)),
+      list(k = 0.7, z_init = c(-4.2, 1.5), sigma = c(0.5, 0.1)),
+      list(k = 0.3, z_init = c(-6, 0.8), sigma = c(0.1, 0.6))
+    )
   )
 })

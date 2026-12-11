@@ -22,7 +22,7 @@ odebox_function_reserved <- c("t", "z", "theta", "dzdt", "forcing_times", "forci
 
 # Names declared at the top level of the generated Stan program
 odebox_program_reserved <- c(
-  "N", "ts", "t0", "y", "y_init", "N_y", "y_idx", "N_full", "ts_full", "obs_idx", "N_forcing",
+  "N", "ts", "t0", "y", "y_init", "y_init_obs", "N_y", "y_idx", "N_full", "ts_full", "obs_idx", "N_forcing",
   "N_forcing_vars", "forcing_times", "forcing_data", "z_init", "sigma", "theta",
   "sol", "z", "y_rep", "y_init_rep", "i_time", "i_state",
   "rel_tol", "abs_tol", "max_num_steps", "dt",
@@ -423,7 +423,8 @@ odebox_data_block <- function(n_state, n_obs = NULL, model = NULL, include_predi
 
   obs_data <- c(
     "  real t0; // time of the initial conditions",
-    paste0("  array[", n_obs, "] real y_init; // initial observations"),
+    paste0("  array[", n_obs, "] real y_init; // observations at t0 (0 where not measured)"),
+    paste0("  array[", n_obs, "] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0"),
     paste0("  array[N, ", n_obs, "] real y; // observed data (0 where missing)"),
     paste0("  array[", n_obs, "] int<lower=0, upper=N> N_y; // observed values per state"),
     paste0("  array[N, ", n_obs, "] int<lower=0, upper=N> y_idx; // rows observed for each state")
@@ -487,8 +488,9 @@ odebox_forcing_data_decl <- function(model) {
 #'
 #' @param parms List of parameters
 #' @param n_state Number of states
+#' @param init_constraints Constraint string of each state's initial value
 #' @noRd
-odebox_parameters_block <- function(parms, n_state) {
+odebox_parameters_block <- function(parms, n_state, init_constraints = rep("<lower=0>", n_state)) {
   param_declarations <- vapply(parms, function(p) {
     paste0("  real", p$constraints, " ", p$name, ";")
   }, character(1))
@@ -496,7 +498,8 @@ odebox_parameters_block <- function(parms, n_state) {
   c(
     "parameters {",
     param_declarations,
-    paste0("  vector<lower=0>[", n_state, "] z_init; // initial state"),
+    paste0("  vector", odebox_vector_bounds(init_constraints), "[", n_state,
+           "] z_init; // initial state"),
     paste0("  array[", n_state, "] real<lower=0> sigma; // measurement errors"),
     "}"
   )
@@ -558,8 +561,9 @@ generate_state_likelihood_code <- function(likelihood, model) {
     init_lines <- c(
       init_lines,
       paste0("  z_init[", k, "] ~ ", spec$init_prior, ";"),
-      paste0("  ", odebox_lik_statement(paste0("y_init[", k, "]"), paste0("z_init[", k, "]"),
-                                        spec$init_distribution, spec$init_link, sigma))
+      paste0("  if (y_init_obs[", k, "]) ",
+             odebox_lik_statement(paste0("y_init[", k, "]"), paste0("z_init[", k, "]"),
+                                  spec$init_distribution, spec$init_link, sigma))
     )
     obs_lines <- c(
       obs_lines,
@@ -570,4 +574,59 @@ generate_state_likelihood_code <- function(likelihood, model) {
   }
 
   c(error_prior_lines, init_lines, obs_lines)
+}
+
+# Constraints of the initial states, in model state order
+odebox_init_constraints <- function(model, likelihood) {
+  state_names <- vapply(model$state, function(s) s$name, character(1))
+  vapply(state_names, function(nm) {
+    likelihood$states[[nm]]$init_constraints %||% "<lower=0>"
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# Bounds of a constraint string such as "<lower=0, upper=1>": numeric lower and
+# upper, infinite when absent
+odebox_parse_init_constraints <- function(constraints, state_name) {
+  bad <- function() {
+    stop("State ", state_name, ": init_constraints must be \"\" or bounds such as ",
+         "\"<lower=0>\" or \"<lower=0, upper=1>\", with numbers; got '",
+         paste(constraints, collapse = "', '"), "'",
+         call. = FALSE)
+  }
+  if (!is.character(constraints) || length(constraints) != 1 || is.na(constraints)) bad()
+  text <- gsub("\\s", "", constraints)
+  if (text == "") return(c(lower = -Inf, upper = Inf))
+  if (!grepl("^<[^<>]+>$", text)) bad()
+  parts <- strsplit(substr(text, 2, nchar(text) - 1), ",", fixed = TRUE)[[1]]
+  out <- c(lower = -Inf, upper = Inf)
+  for (part in parts) {
+    kv <- strsplit(part, "=", fixed = TRUE)[[1]]
+    if (length(kv) != 2 || !kv[1] %in% c("lower", "upper")) bad()
+    value <- suppressWarnings(as.numeric(kv[2]))
+    if (is.na(value)) bad()
+    out[[kv[1]]] <- value
+  }
+  if (out[["lower"]] >= out[["upper"]]) bad()
+  out
+}
+
+# Stan bounds for a vector whose elements may have different constraints: the
+# common constraint when all agree, otherwise vector bounds with infinities
+# where an element is unbounded
+odebox_vector_bounds <- function(constraints) {
+  normalised <- gsub("\\s", "", constraints)
+  if (length(unique(normalised)) == 1) return(constraints[1])
+  bounds <- vapply(seq_along(constraints), function(k) {
+    odebox_parse_init_constraints(constraints[k], k)
+  }, numeric(2))
+  literal <- function(x) {
+    paste0("[", paste(ifelse(is.infinite(x), ifelse(x > 0, "positive_infinity()",
+                                                      "negative_infinity()"),
+                             as.character(signif(x, 15))), collapse = ", "), "]'")
+  }
+  parts <- c(
+    if (any(is.finite(bounds["lower", ]))) paste0("lower=", literal(bounds["lower", ])),
+    if (any(is.finite(bounds["upper", ]))) paste0("upper=", literal(bounds["upper", ]))
+  )
+  if (length(parts) == 0) "" else paste0("<", paste(parts, collapse = ", "), ">")
 }
