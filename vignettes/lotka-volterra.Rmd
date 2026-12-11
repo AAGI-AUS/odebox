@@ -160,13 +160,13 @@ lv_likelihood <- odebox_create_likelihood(
       distribution = "lognormal",
       link = "log",
       error_prior = "lognormal(-1, 1)",      # Observation error
-      init_prior = "lognormal(log(10), 1)"  # Initial value
+      init = "lognormal(log(10), 1)"  # Initial value
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
       error_prior = "lognormal(-1, 1)",      # Observation error
-      init_prior = "lognormal(log(10), 1)"  # Initial value
+      init = "lognormal(log(10), 1)"  # Initial value
     )
   )
 )
@@ -299,12 +299,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 33.92374 29.31186 38.95639   22.17331   51.51634
-#> 2    1     u 49.26605 42.42450 57.22247   31.73683   76.52239
-#> 3    2     u 65.79206 55.81883 77.36066   40.83926  102.67611
-#> 4    3     u 65.78018 55.16373 78.08667   42.36850  101.53440
-#> 5    4     u 38.61023 32.26302 45.81042   24.95349   60.74407
-#> 6    5     u 19.31132 16.56744 22.47185   12.40134   29.75461
+#> 1    0     u 33.92374 29.31186 38.95639   22.29737   51.99851
+#> 2    1     u 49.26605 42.42450 57.22247   31.19963   74.28761
+#> 3    2     u 65.79206 55.81883 77.36066   42.30173  101.29156
+#> 4    3     u 65.78018 55.16373 78.08667   41.32779  105.80543
+#> 5    4     u 38.61023 32.26302 45.81042   24.99779   58.67987
+#> 6    5     u 19.31132 16.56744 22.47185   12.44366   29.47041
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))

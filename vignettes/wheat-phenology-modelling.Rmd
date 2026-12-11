@@ -380,19 +380,19 @@ wheat_likelihood <- odebox_create_likelihood(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 50)",
-      init_prior = "normal(0, 10)"
+      init = 0  # known: thermal time is zero at emergence
     ),
     Count = list(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 1)",
-      init_prior = "normal(0, 1)"
+      init = "normal(0, 1)"
     ),
     GAI = list(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 0.5)",
-      init_prior = "normal(0.01, 0.01)"
+      init = "normal(0.01, 0.01)"
     )
   )
 )
@@ -400,8 +400,18 @@ wheat_likelihood <- odebox_create_likelihood(
 
 # Fit the model
 
-The simulation starts at emergence (day 1), so `t0 = 1` and the initial
-conditions are the values at emergence.
+The simulation starts at emergence (day 1), so `t0 = 1`. Thermal time is zero
+at emergence by definition, so its initial value is fixed (`init = 0` above)
+rather than estimated. The head count and green area index at emergence are
+estimated, with the priors in `init`, and their values measured at emergence
+are passed as `initial_conditions`: observations of those starting values.
+
+The head-count rate `r` needs a starting value for the sampler. Stan starts a
+positive parameter anywhere between 0.13 and 7.4 by default, far above the
+values that fit (about 0.025). Beyond a certain size, any `r` makes the head
+count jump to `maxcount` at once, so the 10-day samples cannot tell these values
+apart, and a chain that starts there can stay there. `init` starts `r` at 0.03
+in every chain; the other parameters keep Stan's default starts.
 
 
 ``` r
@@ -409,9 +419,10 @@ wheat_fit <- odebox_fit(
   wheat_model, wheat_likelihood, wheat_solver,
   data = wheat_data$observations,
   time = "dae",
-  initial_conditions = c(TT = 0, Count = 0.1, GAI = 0.01),
+  initial_conditions = c(Count = 0.1, GAI = 0.01),
   forcing = wheat_data$forcing_data,
   t0 = 1,
+  init = function() list(r = 0.03),
   chains = 4,
   parallel_chains = 4,
   iter_warmup = 1000,
@@ -430,24 +441,24 @@ wheat_fit
 #>   Solver:      ode_euler(dt=0.5)
 #>   Data:        20 observation times after t0 = 1
 #>   Sampling:    4 chains, 4000 draws
-#>   Diagnostics: 0 divergent transitions, max R-hat 1
+#>   Diagnostics: 0 divergent transitions, max R-hat 1.01
 #> 
 #> # A tibble: 13 × 8
-#>    variable       mean         sd         q5        q95  rhat ess_bulk ess_tail
-#>    <chr>         <dbl>      <dbl>      <dbl>      <dbl> <dbl>    <dbl>    <dbl>
-#>  1 Tbase       1.33     0.999      -0.470       2.81     1.00    1763.    1114.
-#>  2 r           0.0244   0.0129      0.0129      0.0476   1.00    1829.    1471.
-#>  3 maxcount   39.9      0.715      38.8        41.1      1.00    3483.    2362.
-#>  4 TTL       993.      15.2       969.       1019.       1.00    2429.    2111.
-#>  5 Alpha       0.00609  0.000442    0.00539     0.00686  1.00    1972.    1986.
-#>  6 K           0.638    0.0947      0.481       0.793    1.00    2194.    2384.
-#>  7 senrate     0.00104  0.0000332   0.000992    0.00110  1.00    2810.    2379.
-#>  8 z_init[1]   5.19     4.28        0.349      13.5      1.00    1905.    1684.
-#>  9 z_init[2]   0.498    0.373       0.0383      1.21     1.00    2139.    1331.
-#> 10 z_init[3]   0.0111   0.00311     0.00652     0.0166   1.00    2091.    1914.
-#> 11 sigma[1]   23.8      4.17       18.1        31.6      1.00    3615.    2613.
-#> 12 sigma[2]    2.44     0.320       1.97        3.01     1.00    3707.    3103.
-#> 13 sigma[3]    0.0308   0.00576     0.0230      0.0415   1.00    2542.    2245.
+#>    variable       mean         sd         q5        q95   rhat ess_bulk ess_tail
+#>    <chr>         <dbl>      <dbl>      <dbl>      <dbl>  <dbl>    <dbl>    <dbl>
+#>  1 Tbase       0.515    0.963      -1.27        1.98     1.00     2075.    1012.
+#>  2 r           0.0253   0.0153      0.0131      0.0513   1.00     1389.    1241.
+#>  3 maxcount   39.9      0.746      38.7        41.1      1.00     3283.    2165.
+#>  4 TTL       994.      15.6       969.       1021.       1.00     1865.    1538.
+#>  5 Alpha       0.00605  0.000442    0.00536     0.00681  1.01     1579.    1744.
+#>  6 K           0.634    0.0952      0.476       0.787    1.00     2026.    2108.
+#>  7 senrate     0.00104  0.0000337   0.000989    0.00110  1.000    3278.    2526.
+#>  8 z_init[1]   0        0           0           0       NA          NA       NA 
+#>  9 z_init[2]   0.494    0.380       0.0354      1.22     1.000    1771.    1096.
+#> 10 z_init[3]   0.0110   0.00309     0.00645     0.0166   1.00     1591.    1761.
+#> 11 sigma[1]   24.1      4.20       18.3        31.4      1.00     3374.    2728.
+#> 12 sigma[2]    2.45     0.319       1.98        3.01     1.00     3335.    2774.
+#> 13 sigma[3]    0.0311   0.00605     0.0230      0.0424   1.00     2615.    2022.
 ```
 
 ## Diagnostics
@@ -505,13 +516,13 @@ The daily predictions are available as a data frame:
 ``` r
 predictions <- predict(wheat_fit, type = "full", interval = 0.95)
 head(predictions)
-#>   dae state      mean      lower    upper  pred_lower pred_upper
-#> 1   1    TT  5.187322  0.1819409 16.16219 -43.3441543   53.44999
-#> 2   2    TT 14.979789 10.0493204 25.71375 -35.3252821   62.42636
-#> 3   3    TT 20.790885 15.9574185 31.11338 -26.8600874   69.72786
-#> 4   4    TT 29.338727 24.5153838 39.35222 -19.2287400   78.71495
-#> 5   5    TT 38.508542 33.6897685 48.21392  -9.9118951   86.53384
-#> 6   6    TT 46.809626 41.9726050 56.28538  -0.3039127   95.12696
+#>   dae state      mean     lower    upper pred_lower pred_upper
+#> 1   1    TT  0.000000  0.000000  0.00000 -49.959769   47.40705
+#> 2   2    TT  9.901608  9.675026 10.08153 -39.977562   57.16704
+#> 3   3    TT 15.915007 15.267547 16.45266 -31.312606   63.89253
+#> 4   4    TT 24.598705 23.669093 25.36197 -23.951759   73.88385
+#> 5   5    TT 33.888980 32.709295 34.85050 -15.274772   82.69700
+#> 6   6    TT 42.332240 40.857227 43.53088  -4.915284   91.05166
 ```
 
 # Summary

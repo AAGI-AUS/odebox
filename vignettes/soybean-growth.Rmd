@@ -153,9 +153,17 @@ each measurement is the curve plus an error of the same typical size, whatever
 the weight. This is the assumption behind least squares. `error_prior` is the
 prior on `sigma`.
 
-Each curve starts at the first sampling day, from a leaf weight that is
-estimated: the first measurement informs it, with the same measurement error as
-the rest. `init_prior` is the prior on that starting weight.
+An ODE also needs a starting point: the state at a starting time `t0`, from
+which the solver follows the curve forward. We start at planting, day 0, so the
+curve covers the whole season, including the two weeks before the first sample.
+Nothing was measured at planting, so the leaf weight on that day, `z_init`, is
+estimated like $r$ and $K$, and `init` gives its prior. It must be small but
+positive: a logistic curve that starts at exactly 0 stays at 0. We use a normal
+prior centred on 0.01 g with a standard deviation of 0.01 g. Initial states are
+positive by default (`init_constraints = "<lower=0>"`, like a parameter's
+constraints), so this prior is cut at zero. When a starting value is known
+exactly, `init` takes the number instead, e.g. `init = 0` for thermal time at
+emergence.
 
 
 ``` r
@@ -164,7 +172,7 @@ soy_likelihood <- odebox_create_likelihood(list(
     distribution = "normal",
     link = "identity",
     error_prior = "normal(0, 5)",
-    init_prior = "lognormal(log(0.1), 1)"
+    init = "normal(0.01, 0.01)"
   )
 ))
 ```
@@ -172,22 +180,19 @@ soy_likelihood <- odebox_create_likelihood(list(
 # Fitting one plot
 
 `odebox_fit()` takes the model, the likelihood and an ODE solver, plus the
-data. Here we fit plot `1988F1`. Its first sample, on day 14, gives the initial
-condition and the start time `t0`; the later samples are the observations.
+data. Here we fit plot `1988F1` from planting, `t0 = 0` (the default, written
+out here for clarity). All its samples, from day 14 on, are observations.
 `state_mapping` says that the state `W` is the column `weight`. The remaining
 arguments go to the sampler.
 
 
 ``` r
 plot_F1 <- soy88[soy88$Plot == "1988F1", ]
-first <- plot_F1[which.min(plot_F1$Time), ]
 
 fit <- odebox_fit(
   soy_model, soy_likelihood, odebox_ode_rk45(),
-  data = plot_F1[plot_F1$Time > first$Time, ], time = "Time",
-  initial_conditions = c(W = first$weight), state_mapping = c(W = "weight"),
-  t0 = first$Time,
-  chains = 4, parallel_chains = 4, adapt_delta = 0.95,
+  data = plot_F1, time = "Time", state_mapping = c(W = "weight"), t0 = 0,
+  chains = 4, parallel_chains = 4, adapt_delta = 0.99,
   seed = 1, refresh = 0, show_messages = FALSE, show_exceptions = FALSE
 )
 
@@ -196,23 +201,23 @@ fit
 #>   States:      W
 #>   Parameters:  r, K
 #>   Solver:      ode_rk45(rel_tol=1e-06, abs_tol=1e-08, max_num_steps=1000)
-#>   Data:        9 observation times after t0 = 14
+#>   Data:        10 observation times after t0 = 0
 #>   Sampling:    4 chains, 4000 draws
 #>   Diagnostics: 0 divergent transitions, max R-hat 1.01
 #> 
 #> # A tibble: 4 × 8
-#>   variable    mean      sd      q5    q95  rhat ess_bulk ess_tail
-#>   <chr>      <dbl>   <dbl>   <dbl>  <dbl> <dbl>    <dbl>    <dbl>
-#> 1 r          0.107 0.00839  0.0944  0.122  1.01     783.    1304.
-#> 2 K         20.2   0.982   18.7    21.8    1.00     850.    1254.
-#> 3 z_init[1]  0.205 0.0596   0.115   0.307  1.01     836.    1416.
-#> 4 sigma[1]   0.477 0.163    0.293   0.787  1.00     887.    1109.
+#>   variable     mean      sd      q5     q95  rhat ess_bulk ess_tail
+#>   <chr>       <dbl>   <dbl>   <dbl>   <dbl> <dbl>    <dbl>    <dbl>
+#> 1 r          0.120  0.00657  0.110   0.131   1.01     955.    1225.
+#> 2 K         19.2    0.766   18.0    20.5     1.00    1170.    1261.
+#> 3 z_init[1]  0.0244 0.00728  0.0128  0.0367  1.01     977.    1187.
+#> 4 sigma[1]   0.566  0.198    0.334   0.949   1.00    1018.    1400.
 ```
 
 The printout reports the sampler diagnostics (no divergent transitions and
 R-hat values of 1 mean the chains agree) and the posterior of each quantity,
-with a 90% credible interval (`q5` to `q95`). `z_init` is the starting weight
-on day 14 and `sigma` the measurement error (g). `summary(fit)` returns
+with a 90% credible interval (`q5` to `q95`). `z_init` is the leaf weight
+at planting and `sigma` the measurement error (g). `summary(fit)` returns
 the same table as a data frame.
 
 `plot()` shows the measurements with the fitted curve, its credible interval
@@ -225,21 +230,39 @@ plot(fit) +
 ```
 
 <div class="figure">
-<img src="figures/soybean-growth-plot-one-1.png" alt="Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off near 20 g." width="100%" />
-<p class="caption">Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off near 20 g.</p>
+<img src="figures/soybean-growth-plot-one-1.png" alt="Plot 1988F1: from a small weight at planting, the logistic curve fits the measurements from day 14 to 77 and levels off near 20 g." width="100%" />
+<p class="caption">Plot 1988F1: from a small weight at planting, the logistic curve fits the measurements from day 14 to 77 and levels off near 20 g.</p>
 </div>
 
 `predict()` solves the ODE at any times without refitting: here, the expected
-leaf weight two weeks after the last sample.
+leaf weight one week after planting, before the first sample, and two weeks
+after the last one.
 
 
 ``` r
-predict(fit, times = c(77, 84, 91))
-#>   Time state     mean    lower    upper pred_lower pred_upper
-#> 1   77     W 17.95167 17.25663 18.60077   16.91530   18.95431
-#> 2   84     W 19.04552 18.05680 20.02997   17.81596   20.30180
-#> 3   91     W 19.62132 18.43135 20.86340   18.23927   21.10597
+predict(fit, times = c(7, 77, 84, 91))
+#>   Time state        mean       lower       upper pred_lower pred_upper
+#> 1    7     W  0.05561375  0.03186183  0.07972146 -0.9227505    1.00359
+#> 2   77     W 17.74447573 16.96970280 18.48887750 16.5073803   18.96954
+#> 3   84     W 18.55990220 17.58049450 19.51479020 17.1750096   19.92258
+#> 4   91     W 18.94080139 17.83603655 20.02047975 17.4025135   20.37569
 ```
+
+## What the data say about the start
+
+
+
+The weight at planting is estimated at 0.024 g (90% interval
+0.013 to 0.037), but only by extrapolating two
+weeks back from the first sample. Before day 14 the curve is close to
+$W_0 e^{rt}$, so a smaller starting weight with a faster rate reaches the same
+weight on day 14: the posterior correlation between $\log W_0$ and $r$ is
+-0.96. The samples pin down the weight on day 14 well, but
+not $W_0$ and $r$ separately, and the prior on $W_0$ settles that trade-off. A
+prior on the right scale, as here, leaves $r$ to the data; one far from it (e.g.
+centred on 0.001 g) shifts $r$ and makes sampling harder. The same holds for the
+curve before day 14 in the figure above: it follows the model and the prior,
+not measurements.
 
 # Fitting every plot
 
@@ -249,13 +272,11 @@ program is compiled once and reused, so each fit takes a few seconds.
 
 ``` r
 fit_plot <- function(d) {
-  first <- d[which.min(d$Time), ]
   odebox_fit(
     soy_model, soy_likelihood, odebox_ode_rk45(),
-    data = d[d$Time > first$Time, ], time = "Time",
-    initial_conditions = c(W = first$weight), state_mapping = c(W = "weight"),
-    t0 = first$Time, verbose = FALSE,
-    chains = 4, parallel_chains = 4, adapt_delta = 0.95,
+    data = d, time = "Time", state_mapping = c(W = "weight"), t0 = 0,
+    verbose = FALSE,
+    chains = 4, parallel_chains = 4, adapt_delta = 0.99,
     seed = 1, refresh = 0, show_messages = FALSE, show_exceptions = FALSE
   )
 }
@@ -267,10 +288,10 @@ estimates <- do.call(rbind, lapply(names(fits), function(p) {
              mean = s$mean, lower = s$q5, upper = s$q95, rhat = s$rhat)
 }))
 max(estimates$rhat)
-#> [1] 1.012347
+#> [1] 1.007447
 ```
 
-All chains agree (largest R-hat 1.012). The
+All chains agree (largest R-hat 1.007). The
 estimates for each plot, with 90% credible intervals:
 
 
@@ -292,7 +313,7 @@ ggplot(estimates, aes(mean, Plot, colour = Variety)) +
 
 
 
-Growth rates are well determined, between 0.1 and
+Growth rates are well determined, between 0.11 and
 0.15 per day. The capacity is less certain, most of all
 in plots whose plateau the data do not show clearly, such as `1988F5`, which
 has only eight samples, and `1988P6`, still rising at the last sample: there
@@ -319,12 +340,10 @@ solves the ODE numerically. The parameters match one to one:
 * `Asym` is the capacity $K$;
 * `1 / scal` is the growth rate $r$;
 * `xmid` is the day when the leaf weight reaches half the capacity, $K/2$. odebox
-  fixes the curve instead by its value on day 14, the estimated starting weight
-  `z_init`.
+  fixes the curve instead by its starting weight at planting, `z_init`.
 
 Both methods therefore fit three curve parameters to the same ten samples of
-each plot. Least squares uses the day-14 sample like any other point; odebox
-uses it to inform `z_init`, with the same measurement error as the rest.
+each plot, and treat every sample the same way.
 
 ## The same assumptions
 
@@ -353,34 +372,34 @@ comparison <- data.frame(
 )
 print(comparison[, -2], digits = 3, row.names = FALSE)
 #>    Plot r_odebox  r_nls K_odebox K_lower K_upper K_nls
-#>  1988F1   0.1071 0.1041     20.2    18.7    21.8  20.3
-#>  1988F2   0.1212 0.1190     19.8    18.3    21.5  19.7
-#>  1988F3   0.1311 0.1308     23.9    21.8    26.6  23.7
-#>  1988F4   0.1461 0.1932     16.2    14.2    18.3  15.2
-#>  1988F5   0.0972 0.0888     31.1    21.8    49.4  30.6
-#>  1988F6   0.1040 0.1029     23.3    21.9    24.9  23.3
-#>  1988F7   0.1250 0.1239     20.1    18.0    22.9  19.9
-#>  1988F8   0.1130 0.1111     22.8    20.8    25.4  22.8
-#>  1988P1   0.1537 0.1572     17.4    16.4    18.5  17.3
-#>  1988P2   0.1082 0.0839     34.0    23.0    57.8  36.7
-#>  1988P3   0.1263 0.1203     24.9    21.5    29.5  24.9
-#>  1988P4   0.1153 0.0851     22.5    16.7    32.7  24.0
-#>  1988P5   0.1451 0.1469     17.8    16.9    18.8  17.7
-#>  1988P6   0.1059 0.0558     41.4    21.6    85.9 163.7
-#>  1988P7   0.0997 0.0983     27.4    25.5    29.3  27.5
-#>  1988P8   0.0981 0.0913     27.7    23.2    33.9  28.2
+#>  1988F1    0.120 0.1041     19.2    18.0    20.5  20.3
+#>  1988F2    0.126 0.1190     19.5    18.3    20.7  19.7
+#>  1988F3    0.133 0.1308     23.7    22.0    25.7  23.7
+#>  1988F4    0.144 0.1932     16.0    14.2    17.9  15.2
+#>  1988F5    0.124 0.0888     23.6    19.5    28.2  30.6
+#>  1988F6    0.115 0.1029     22.1    20.8    23.3  23.3
+#>  1988F7    0.130 0.1239     19.7    18.0    21.5  19.9
+#>  1988F8    0.121 0.1111     22.0    20.3    23.6  22.8
+#>  1988P1    0.151 0.1572     17.4    16.5    18.5  17.3
+#>  1988P2    0.128 0.0839     28.4    22.1    36.8  36.7
+#>  1988P3    0.134 0.1203     24.3    21.5    27.7  24.9
+#>  1988P4    0.139 0.0851     19.5    15.7    23.9  24.0
+#>  1988P5    0.144 0.1469     17.8    16.9    18.8  17.7
+#>  1988P6    0.126 0.0558     33.1    20.4    58.5 163.7
+#>  1988P7    0.115 0.0983     25.3    23.5    26.9  27.5
+#>  1988P8    0.121 0.0913     24.0    21.3    27.0  28.2
 ```
 
 
 
-The capacities are close. For 15 of the 16 plots, the
+The capacities are close. For 11 of the 16 plots, the
 least-squares capacity lies within the odebox 90% credible interval. Leaving
 out plot `1988P6`, discussed below, the capacities differ by
-0.14 g in the median plot and by less than 0.5 g in
-11 of the other 15 plots.
+0.81 g in the median plot and by less than 0.5 g in
+5 of the other 15 plots.
 
-The growth rates agree to within 0.01 per day in 12 plots.
-The exceptions, `1988F4`, `1988P2`, `1988P4`, `1988P6`, are the
+The growth rates agree to within 0.01 per day in 6 plots.
+The exceptions, `1988F1`, `1988F4`, `1988F5`, `1988F6`, `1988P2`, `1988P3`, `1988P4`, `1988P6`, `1988P7`, `1988P8`, are the
 plots where least squares gives the most extreme rates, from
 0.056 to 0.193 per
 day. Here the assumptions are not quite the same: the prior on $r$, centred at
@@ -437,8 +456,8 @@ weight doubled in the final week, from 14.4 to
 30.3 g, so the data do not show where it levels off. Least
 squares still returns one curve, with a capacity of 164 g,
 far beyond any other plot. odebox gives a posterior mean of
-41 g, with a 90% interval from
-21.6 to 85.9 g: it reports that
+33 g, with a 90% interval from
+20.4 to 58.5 g: it reports that
 the plateau is not known. Compare plot `1988P5`, whose plateau the data show
 clearly: there the two capacities are 17.8 and
 17.7 g.

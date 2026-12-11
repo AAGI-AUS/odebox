@@ -15,6 +15,9 @@ driven by forcing data.
   (`newforcing`), without refitting. It returns credible intervals for the
   curve and prediction intervals for new observations.
 * `odebox_stancode()` returns the generated Stan code of a fit.
+* `odebox_fit()` takes `init`, the sampler's starting values, passed to
+  cmdstanr (e.g. `init = function() list(r = 0.03)` to start a rate near its
+  plausible values).
 * Compiled Stan programs are cached (`getOption("odebox.stan_dir")`), and
   solver settings are passed as data, so changing them does not recompile.
 * Helper functions for rate equations are written as ordinary R functions and
@@ -29,10 +32,12 @@ driven by forcing data.
 
 ## Breaking changes
 
-* The prior on each state's initial value is now `init_prior`, and it is
-  required. It used to be called `init_error_prior` and, when omitted, fell back
-  to `error_prior`, the prior on the measurement error. `init_error_prior` is
-  still accepted, with a warning.
+* Each state's initial value is set by `init` in `odebox_create_likelihood()`,
+  which is required: a prior string when it is estimated, or a number when it
+  is known (e.g. `init = 0` for thermal time at emergence), in which case it is
+  fixed and not a parameter. The prior used to be called `init_error_prior` and,
+  when omitted, fell back to `error_prior`, the prior on the measurement error.
+  `init_error_prior` and `init_prior` are still accepted, with a warning.
 * The gamma likelihood now has mean `z` and coefficient of variation `sigma`,
   matching its random-number generator; it used `log(z)` as its shape. The
   probit link now uses `inv_Phi()` (it used the inverse link). The Poisson
@@ -55,7 +60,7 @@ driven by forcing data.
 ## Bug fixes
 
 * `initial_conditions` is optional, per state: a state left out (or `NA`) was
-  not measured at `t0`, and its initial state is informed by `init_prior` and
+  not measured at `t0`, and its initial state is informed by its prior in `init` and
   the later observations only. This allows `t0` to be a time with no
   measurement, such as planting. A value given is an observation of the
   initial state, not the initial state itself.
@@ -103,8 +108,7 @@ driven by forcing data.
 * Each fit is one time series (e.g. one plot). Several series in one model and
   parameters that vary between groups are in development.
 * Values observed at `t0` (`initial_conditions`) have the same measurement
-  error as the other observations, and an initial state cannot be fixed at a
-  known value.
+  error as the other observations.
 
 # odebox 0.1.0
 

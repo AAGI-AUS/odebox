@@ -147,9 +147,17 @@ each measurement is the curve plus an error of the same typical size, whatever
 the weight. This is the assumption behind least squares. `error_prior` is the
 prior on `sigma`.
 
-Each curve starts at the first sampling day, from a leaf weight that is
-estimated: the first measurement informs it, with the same measurement error as
-the rest. `init_prior` is the prior on that starting weight.
+An ODE also needs a starting point: the state at a starting time `t0`, from
+which the solver follows the curve forward. We start at planting, day 0, so the
+curve covers the whole season, including the two weeks before the first sample.
+Nothing was measured at planting, so the leaf weight on that day, `z_init`, is
+estimated like $r$ and $K$, and `init` gives its prior. It must be small but
+positive: a logistic curve that starts at exactly 0 stays at 0. We use a normal
+prior centred on 0.01 g with a standard deviation of 0.01 g. Initial states are
+positive by default (`init_constraints = "<lower=0>"`, like a parameter's
+constraints), so this prior is cut at zero. When a starting value is known
+exactly, `init` takes the number instead, e.g. `init = 0` for thermal time at
+emergence.
 
 ```{r likelihood}
 soy_likelihood <- odebox_create_likelihood(list(
@@ -157,7 +165,7 @@ soy_likelihood <- odebox_create_likelihood(list(
     distribution = "normal",
     link = "identity",
     error_prior = "normal(0, 5)",
-    init_prior = "lognormal(log(0.1), 1)"
+    init = "normal(0.01, 0.01)"
   )
 ))
 ```
@@ -165,21 +173,18 @@ soy_likelihood <- odebox_create_likelihood(list(
 # Fitting one plot
 
 `odebox_fit()` takes the model, the likelihood and an ODE solver, plus the
-data. Here we fit plot `1988F1`. Its first sample, on day 14, gives the initial
-condition and the start time `t0`; the later samples are the observations.
+data. Here we fit plot `1988F1` from planting, `t0 = 0` (the default, written
+out here for clarity). All its samples, from day 14 on, are observations.
 `state_mapping` says that the state `W` is the column `weight`. The remaining
 arguments go to the sampler.
 
 ```{r fit-one}
 plot_F1 <- soy88[soy88$Plot == "1988F1", ]
-first <- plot_F1[which.min(plot_F1$Time), ]
 
 fit <- odebox_fit(
   soy_model, soy_likelihood, odebox_ode_rk45(),
-  data = plot_F1[plot_F1$Time > first$Time, ], time = "Time",
-  initial_conditions = c(W = first$weight), state_mapping = c(W = "weight"),
-  t0 = first$Time,
-  chains = 4, parallel_chains = 4, adapt_delta = 0.95,
+  data = plot_F1, time = "Time", state_mapping = c(W = "weight"), t0 = 0,
+  chains = 4, parallel_chains = 4, adapt_delta = 0.99,
   seed = 1, refresh = 0, show_messages = FALSE, show_exceptions = FALSE
 )
 
@@ -188,24 +193,45 @@ fit
 
 The printout reports the sampler diagnostics (no divergent transitions and
 R-hat values of 1 mean the chains agree) and the posterior of each quantity,
-with a 90% credible interval (`q5` to `q95`). `z_init` is the starting weight
-on day 14 and `sigma` the measurement error (g). `summary(fit)` returns
+with a 90% credible interval (`q5` to `q95`). `z_init` is the leaf weight
+at planting and `sigma` the measurement error (g). `summary(fit)` returns
 the same table as a data frame.
 
 `plot()` shows the measurements with the fitted curve, its credible interval
 and the interval for new measurements.
 
-```{r plot-one, fig.height=4, fig.cap="Plot 1988F1: the logistic curve fits the measurements from day 14 to 77 and levels off near 20 g."}
+```{r plot-one, fig.height=4, fig.cap="Plot 1988F1: from a small weight at planting, the logistic curve fits the measurements from day 14 to 77 and levels off near 20 g."}
 plot(fit) +
   labs(x = "Days after planting", y = "Leaf weight per plant (g)")
 ```
 
 `predict()` solves the ODE at any times without refitting: here, the expected
-leaf weight two weeks after the last sample.
+leaf weight one week after planting, before the first sample, and two weeks
+after the last one.
 
 ```{r predict-one}
-predict(fit, times = c(77, 84, 91))
+predict(fit, times = c(7, 77, 84, 91))
 ```
+
+## What the data say about the start
+
+```{r start-numbers, include = FALSE}
+w0 <- summary(fit, variables = "z_init[1]")
+draws_start <- posterior::as_draws_df(fit$fit$draws(c("r", "z_init[1]")))
+trade_off <- cor(log(draws_start$`z_init[1]`), draws_start$r)
+```
+
+The weight at planting is estimated at `r signif(w0$mean, 2)` g (90% interval
+`r signif(w0$q5, 2)` to `r signif(w0$q95, 2)`), but only by extrapolating two
+weeks back from the first sample. Before day 14 the curve is close to
+$W_0 e^{rt}$, so a smaller starting weight with a faster rate reaches the same
+weight on day 14: the posterior correlation between $\log W_0$ and $r$ is
+`r round(trade_off, 2)`. The samples pin down the weight on day 14 well, but
+not $W_0$ and $r$ separately, and the prior on $W_0$ settles that trade-off. A
+prior on the right scale, as here, leaves $r$ to the data; one far from it (e.g.
+centred on 0.001 g) shifts $r$ and makes sampling harder. The same holds for the
+curve before day 14 in the figure above: it follows the model and the prior,
+not measurements.
 
 # Fitting every plot
 
@@ -214,13 +240,11 @@ program is compiled once and reused, so each fit takes a few seconds.
 
 ```{r fit-all}
 fit_plot <- function(d) {
-  first <- d[which.min(d$Time), ]
   odebox_fit(
     soy_model, soy_likelihood, odebox_ode_rk45(),
-    data = d[d$Time > first$Time, ], time = "Time",
-    initial_conditions = c(W = first$weight), state_mapping = c(W = "weight"),
-    t0 = first$Time, verbose = FALSE,
-    chains = 4, parallel_chains = 4, adapt_delta = 0.95,
+    data = d, time = "Time", state_mapping = c(W = "weight"), t0 = 0,
+    verbose = FALSE,
+    chains = 4, parallel_chains = 4, adapt_delta = 0.99,
     seed = 1, refresh = 0, show_messages = FALSE, show_exceptions = FALSE
   )
 }
@@ -279,12 +303,10 @@ solves the ODE numerically. The parameters match one to one:
 * `Asym` is the capacity $K$;
 * `1 / scal` is the growth rate $r$;
 * `xmid` is the day when the leaf weight reaches half the capacity, $K/2$. odebox
-  fixes the curve instead by its value on day 14, the estimated starting weight
-  `z_init`.
+  fixes the curve instead by its starting weight at planting, `z_init`.
 
 Both methods therefore fit three curve parameters to the same ten samples of
-each plot. Least squares uses the day-14 sample like any other point; odebox
-uses it to inform `z_init`, with the same measurement error as the rest.
+each plot, and treat every sample the same way.
 
 ## The same assumptions
 

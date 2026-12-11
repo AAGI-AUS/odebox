@@ -27,7 +27,7 @@
 #' @param time Name of the time column in `data` (and in `forcing`)
 #' @param initial_conditions Optional named numeric vector of values observed
 #'   at `t0`. These are measurements, not the initial state itself: the initial
-#'   state of each state is a parameter, `z_init`, with prior `init_prior`, and
+#'   state of each state is set by `init` in the likelihood (`z_init`), and
 #'   a value given here is an observation of it with the same measurement error
 #'   as the later observations. Leave a state out (or use `NA`), or leave the
 #'   argument out, when it was not measured at `t0`; its initial state is then
@@ -40,6 +40,14 @@
 #'   columns of `forcing`, when they differ
 #' @param t0 Time of the initial conditions; all observation times must be
 #'   greater than `t0`
+#' @param init Starting values for the sampler, passed to cmdstanr's
+#'   `$sample()`: `NULL` (Stan's default, random values between -2 and 2 on the
+#'   unconstrained scale, i.e. 0.13 to 7.4 for a positive parameter), a number,
+#'   a list per chain or a function returning a list, e.g.
+#'   `function() list(r = 0.03)`; parameters left out start at Stan's default.
+#'   These are not the ODE's initial states, which are set by `init` in
+#'   [odebox_create_likelihood()]. A named argument here also stops `init`
+#'   from being matched to `initial_conditions`
 #' @param verbose If `TRUE`, say when the Stan program is compiled
 #' @param ... Arguments passed to cmdstanr's `$sample()`, such as `chains`,
 #'   `parallel_chains`, `iter_warmup`, `iter_sampling`, `seed` and `adapt_delta`
@@ -65,7 +73,7 @@
 #'   )
 #' )
 #' state_lik <- list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)",
-#'                   init_prior = "lognormal(log(10), 1)")
+#'                   init = "lognormal(log(10), 1)")
 #' lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
 #'
 #' fit <- odebox_fit(lv, lik, odebox_ode_rk45(), data = pelts, time = "year",
@@ -77,7 +85,7 @@
 #' @export
 odebox_fit <- function(model, likelihood, solver = odebox_ode_rk45(), data, time = "time",
                        initial_conditions = NULL, forcing = NULL, state_mapping = NULL,
-                       forcing_mapping = NULL, t0 = 0, verbose = TRUE, ...) {
+                       forcing_mapping = NULL, t0 = 0, init = NULL, verbose = TRUE, ...) {
   if (!inherits(model, "odebox_model")) {
     stop("model must be created with odebox_create_model()", call. = FALSE)
   }
@@ -97,7 +105,7 @@ odebox_fit <- function(model, likelihood, solver = odebox_ode_rk45(), data, time
   code <- odebox_render_stan(model, solver, likelihood = likelihood, include_predictions = "none")
   stan_model <- odebox_compile(code, verbose)
 
-  fit <- stan_model$sample(data = stan_data, ...)
+  fit <- stan_model$sample(data = stan_data, init = init, ...)
 
   structure(
     list(
@@ -156,9 +164,18 @@ odebox_compile <- function(code, verbose = TRUE) {
 
 odebox_state_names <- function(model) vapply(model$state, function(s) s$name, character(1))
 
-# Variables sampled by the fitted program
+# Variables to summarise: parameters, initial states (fixed ones are
+# constants) and error parameters
 odebox_fit_variables <- function(x) {
   c(vapply(x$model$parms, function(p) p$name, character(1)), "z_init", "sigma")
+}
+
+# Parameters of the fitted program, in declaration order, as standalone
+# generated quantities need them
+odebox_sampled_variables <- function(x) {
+  fixed <- odebox_init_fixed(x$model, x$likelihood)
+  init <- if (all(!fixed)) "z_init" else if (any(!fixed)) "z_init_free"
+  c(vapply(x$model$parms, function(p) p$name, character(1)), init, "sigma")
 }
 
 #' @export
@@ -279,7 +296,7 @@ predict.odebox_fit <- function(object, type = c("fitted", "full"), times = NULL,
     forcing_arrays
   )
 
-  draws <- object$fit$draws(variables = odebox_fit_variables(object))
+  draws <- object$fit$draws(variables = unique(c(odebox_sampled_variables(object), "z_init")))
   n_total <- posterior::ndraws(draws)
   if (!is.null(ndraws) && ndraws < n_total) {
     draws <- posterior::thin_draws(draws, thin = floor(n_total / ndraws))
@@ -291,8 +308,10 @@ predict.odebox_fit <- function(object, type = c("fitted", "full"), times = NULL,
   }
   # cmdstanr reports progress on standard output; keep it out of the user's console
   utils::capture.output(
-    gq <- object$cache$predict_model$generate_quantities(fitted_params = draws, data = pred_data,
-                                                         seed = seed)
+    gq <- object$cache$predict_model$generate_quantities(
+      fitted_params = posterior::subset_draws(draws, odebox_sampled_variables(object)),
+      data = pred_data, seed = seed
+    )
   )
 
   probs <- c((1 - interval) / 2, 1 - (1 - interval) / 2)

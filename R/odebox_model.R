@@ -490,19 +490,52 @@ odebox_forcing_data_decl <- function(model) {
 #' @param n_state Number of states
 #' @param init_constraints Constraint string of each state's initial value
 #' @noRd
-odebox_parameters_block <- function(parms, n_state, init_constraints = rep("<lower=0>", n_state)) {
+odebox_parameters_block <- function(parms, n_state, init_constraints = rep("<lower=0>", n_state),
+                                    init_fixed = rep(FALSE, n_state)) {
   param_declarations <- vapply(parms, function(p) {
     paste0("  real", p$constraints, " ", p$name, ";")
   }, character(1))
+  free <- !init_fixed
+  init_declaration <- if (all(free)) {
+    paste0("  vector", odebox_vector_bounds(init_constraints), "[", n_state,
+           "] z_init; // initial state")
+  } else if (any(free)) {
+    paste0("  vector", odebox_vector_bounds(init_constraints[free]), "[", sum(free),
+           "] z_init_free; // estimated initial states")
+  }
 
   c(
     "parameters {",
     param_declarations,
-    paste0("  vector", odebox_vector_bounds(init_constraints), "[", n_state,
-           "] z_init; // initial state"),
+    init_declaration,
     paste0("  array[", n_state, "] real<lower=0> sigma; // measurement errors"),
     "}"
   )
+}
+
+# Which initial states are fixed at a known value, in model state order
+odebox_init_fixed <- function(model, likelihood) {
+  vapply(model$state, function(s) isTRUE(likelihood$states[[s$name]]$init_fixed), logical(1))
+}
+
+# When some initial states are fixed, z_init is assembled from the estimated
+# ones (z_init_free) and the known values; otherwise it is a parameter itself
+odebox_init_assembly <- function(model, likelihood, indent = "  ") {
+  fixed <- odebox_init_fixed(model, likelihood)
+  if (!any(fixed)) return(character(0))
+  n_state <- length(fixed)
+  j <- cumsum(!fixed)
+  lines <- paste0(indent, "vector[", n_state, "] z_init; // initial states")
+  for (k in seq_len(n_state)) {
+    value <- if (fixed[k]) {
+      v <- likelihood$states[[model$state[[k]]$name]]$init_value
+      paste0(as.character(signif(v, 15)), "; // known")
+    } else {
+      paste0("z_init_free[", j[k], "];")
+    }
+    lines <- c(lines, paste0(indent, "z_init[", k, "] = ", value))
+  }
+  lines
 }
 
 #' Generate Stan model block for ODE models
@@ -560,7 +593,7 @@ generate_state_likelihood_code <- function(likelihood, model) {
     rows <- paste0("y_idx[1:N_y[", k, "], ", k, "]")
     init_lines <- c(
       init_lines,
-      paste0("  z_init[", k, "] ~ ", spec$init_prior, ";"),
+      if (!isTRUE(spec$init_fixed)) paste0("  z_init[", k, "] ~ ", spec$init_prior, ";"),
       paste0("  if (y_init_obs[", k, "]) ",
              odebox_lik_statement(paste0("y_init[", k, "]"), paste0("z_init[", k, "]"),
                                   spec$init_distribution, spec$init_link, sigma))

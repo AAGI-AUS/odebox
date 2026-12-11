@@ -15,6 +15,7 @@ odebox_fit(
   state_mapping = NULL,
   forcing_mapping = NULL,
   t0 = 0,
+  init = NULL,
   verbose = TRUE,
   ...
 )
@@ -35,7 +36,7 @@ rows where every state is missing are dropped. Other columns are ignored}
 
 \item{initial_conditions}{Optional named numeric vector of values observed
 at \code{t0}. These are measurements, not the initial state itself: the initial
-state of each state is a parameter, \code{z_init}, with prior \code{init_prior}, and
+state of each state is set by \code{init} in the likelihood (\code{z_init}), and
 a value given here is an observation of it with the same measurement error
 as the later observations. Leave a state out (or use \code{NA}), or leave the
 argument out, when it was not measured at \code{t0}; its initial state is then
@@ -52,6 +53,15 @@ columns of \code{forcing}, when they differ}
 
 \item{t0}{Time of the initial conditions; all observation times must be
 greater than \code{t0}}
+
+\item{init}{Starting values for the sampler, passed to cmdstanr's
+\verb{$sample()}: \code{NULL} (Stan's default, random values between -2 and 2 on the
+unconstrained scale, i.e. 0.13 to 7.4 for a positive parameter), a number,
+a list per chain or a function returning a list, e.g.
+\code{function() list(r = 0.03)}; parameters left out start at Stan's default.
+These are not the ODE's initial states, which are set by \code{init} in
+\code{\link[=odebox_create_likelihood]{odebox_create_likelihood()}}. A named argument here also stops \code{init}
+from being matched to \code{initial_conditions}}
 
 \item{verbose}{If \code{TRUE}, say when the Stan program is compiled}
 
@@ -94,7 +104,7 @@ lv <- odebox_create_model(
   )
 )
 state_lik <- list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)",
-                  init_prior = "lognormal(log(10), 1)")
+                  init = "lognormal(log(10), 1)")
 lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
 
 fit <- odebox_fit(lv, lik, odebox_ode_rk45(), data = pelts, time = "year",

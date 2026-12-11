@@ -286,7 +286,7 @@ wheat_likelihood <- odebox_create_likelihood(
       distribution = "lognormal",
       link = "log",
       error_prior = "normal(0, 0.5)",
-      init_prior = "lognormal(log(15), 0.5)"  # biomass on day 1
+      init = "lognormal(log(15), 0.5)"  # biomass on day 1
     )
   )
 )

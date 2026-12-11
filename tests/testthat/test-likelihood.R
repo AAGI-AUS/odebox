@@ -3,7 +3,7 @@ test_that("required fields are checked and initial-value fields default to the s
   expect_error(odebox_create_likelihood(list(u = list(distribution = "normal", error_prior = "x"))), "link")
   expect_error(odebox_create_likelihood(list(u = list(distribution = "normal", link = "identity"))), "error_prior")
   expect_error(odebox_create_likelihood(list(u = list(distribution = "normal", link = "identity",
-                                                      error_prior = "x"))), "init_prior")
+                                                      error_prior = "x"))), "must specify 'init'")
 
   lik <- lv_likelihood()
   expect_s3_class(lik, "odebox_likelihood")
@@ -11,19 +11,34 @@ test_that("required fields are checked and initial-value fields default to the s
   expect_equal(lik$states$u$init_link, "log")
 })
 
-test_that("init_error_prior is accepted as the former name of init_prior", {
+test_that("init_prior and init_error_prior are accepted as former names of init", {
   base <- list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)")
-  expect_warning(
-    old <- odebox_create_likelihood(list(x = c(base, init_error_prior = "normal(5, 1)"))),
-    "now called 'init_prior'"
-  )
-  expect_equal(old$states$x$init_prior, "normal(5, 1)")
-  expect_null(old$states$x$init_error_prior)
+  for (old_name in c("init_prior", "init_error_prior")) {
+    spec <- c(base, stats::setNames(list("normal(5, 1)"), old_name))
+    expect_warning(old <- odebox_create_likelihood(list(x = spec)), "is now 'init'")
+    expect_equal(old$states$x$init_prior, "normal(5, 1)")
+    expect_false(old$states$x$init_fixed)
+    expect_null(old$states$x$init_error_prior)
+  }
+})
+
+test_that("init is a prior (estimated) or a number (fixed)", {
+  base <- list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)")
+  fixed <- odebox_create_likelihood(list(x = c(base, init = 0)))
+  expect_true(fixed$states$x$init_fixed)
+  expect_equal(fixed$states$x$init_value, 0)
+  expect_null(fixed$states$x$init_constraints)
+  expect_error(odebox_create_likelihood(list(x = c(base, init = 0, init_constraints = "<lower=0>"))),
+               "not to a fixed value")
+  for (bad in list(c(1, 2), NA_real_, Inf, "", TRUE)) {
+    expect_error(odebox_create_likelihood(list(x = c(base, list(init = bad)))),
+                 "single number|must specify 'init'")
+  }
 })
 
 test_that("unsupported distribution-link combinations fail when the likelihood is created", {
   spec <- function(d, l) list(x = list(distribution = d, link = l, error_prior = "normal(0, 1)",
-                                       init_prior = "normal(1, 1)"))
+                                       init = "normal(1, 1)"))
   expect_error(odebox_create_likelihood(spec("lognormal", "identity")), "lognormal.*identity")
   expect_error(odebox_create_likelihood(spec("gamma", "logit")), "gamma.*logit")
   expect_error(odebox_create_likelihood(spec("poisson", "log")), "poisson")
@@ -64,11 +79,11 @@ test_that("the likelihood must cover exactly the model's states", {
 
 test_that("initial states take bounds from init_constraints, by default positive", {
   spec <- function(...) list(distribution = "normal", link = "identity",
-                             error_prior = "normal(0, 1)", init_prior = "normal(1, 1)", ...)
+                             error_prior = "normal(0, 1)", init = "normal(1, 1)", ...)
   lik <- odebox_create_likelihood(list(u = spec(), v = spec(init_constraints = "")))
   expect_equal(lik$states$u$init_constraints, "<lower=0>")
   unit <- odebox_create_likelihood(list(u = list(distribution = "normal", link = "logit",
-                                                 error_prior = "normal(0, 1)", init_prior = "beta(2, 2)")))
+                                                 error_prior = "normal(0, 1)", init = "beta(2, 2)")))
   expect_equal(unit$states$u$init_constraints, "<lower=0, upper=1>")
 
   same <- odebox_render_stan(lv_model(), odebox_ode_rk45(),

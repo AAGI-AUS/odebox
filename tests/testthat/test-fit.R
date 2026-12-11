@@ -25,7 +25,7 @@ lv_fit <- local({
 
       state_lik <- list(distribution = "lognormal", link = "log",
                         error_prior = "lognormal(-1, 1)",
-                        init_prior = "lognormal(log(10), 1)")
+                        init = "lognormal(log(10), 1)")
       lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
       fit <<- odebox_fit(lv_model(), lik, odebox_ode_rk45(), data = pelts, time = "year",
                          initial_conditions = init, state_mapping = c(u = "hare", v = "lynx"),
@@ -116,7 +116,7 @@ test_that("predict() uses new forcing data", {
 
   lik <- odebox_create_likelihood(list(
     B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)",
-             init_prior = "normal(1, 1)")
+             init = "normal(1, 1)")
   ))
   fit <- odebox_fit(rue_model(), lik, odebox_ode_euler(0.5), data = biomass, time = "day",
                     initial_conditions = c(B = 1), forcing = weather, verbose = FALSE,
@@ -135,4 +135,53 @@ test_that("predict() uses new forcing data", {
 
   skip_if_not_installed("ggplot2")
   expect_s3_class(plot(fit), "ggplot")
+})
+
+test_that("a fixed initial state is used as given, in the fit and in predictions", {
+  skip_on_cran()
+  skip_if_no_cmdstan()
+  # Thermal time TT starts at exactly 0 (fixed); biomass B starts from an
+  # estimated value, with nothing measured at t0
+  m <- odebox_create_model(
+    "tt_growth",
+    state = list(
+      odebox_create_state("TT", "Thermal time", "Cd", ~ 15),
+      odebox_create_state("B", "Biomass", "g", ~ r * B)
+    ),
+    parms = list(odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)", "<lower=0>"))
+  )
+  lik <- odebox_create_likelihood(list(
+    TT = list(distribution = "normal", link = "identity", error_prior = "normal(0, 5)", init = 0),
+    B = list(distribution = "lognormal", link = "log", error_prior = "normal(0, 0.5)",
+             init = "normal(1, 0.5)")
+  ))
+  code <- odebox_render_stan(m, odebox_ode_rk45(), likelihood = lik, include_predictions = "none")
+  expect_true("  vector<lower=0>[1] z_init_free; // estimated initial states" %in% code)
+  expect_true("  z_init[1] = 0; // known" %in% code)
+  expect_false(any(grepl("z_init[1] ~", code, fixed = TRUE)))
+
+  set.seed(3)
+  times <- 1:10
+  obs <- data.frame(time = times, TT = 15 * times + stats::rnorm(10, 0, 2),
+                    B = 1.2 * exp(0.15 * times) * exp(stats::rnorm(10, 0, 0.05)))
+  fit <- odebox_fit(m, lik, odebox_ode_rk45(), data = obs, verbose = FALSE, chains = 2,
+                    parallel_chains = 2, iter_warmup = 400, iter_sampling = 400, seed = 1,
+                    refresh = 0, show_messages = FALSE, show_exceptions = FALSE)
+  s <- summary(fit)
+  expect_equal(s$mean[s$variable == "z_init[1]"], 0)
+  expect_equal(s$mean[s$variable == "r"], 0.15, tolerance = 0.1)
+  expect_equal(s$mean[s$variable == "z_init[2]"], 1.2, tolerance = 0.2)
+
+  pred <- predict(fit, type = "full", ndraws = 100)
+  at_t0 <- pred[pred$time == 0 & pred$state == "TT", ]
+  expect_equal(c(at_t0$mean, at_t0$lower, at_t0$upper), c(0, 0, 0))
+  tt10 <- pred[pred$time == 10 & pred$state == "TT", ]
+  expect_equal(tt10$mean, 150, tolerance = 1e-6)
+})
+
+test_that("init reaches the sampler and is not matched to initial_conditions", {
+  expect_true("init" %in% names(formals(odebox_fit)))
+  # Before init was an argument, `init =` was partly matched to initial_conditions
+  expect_error(odebox_fit(lv_model(), lv_likelihood(), data = data.frame(time = 1, u = 1, v = 1),
+                          initial_conditions = c(w = 1), init = 0.5), "unknown states: w")
 })

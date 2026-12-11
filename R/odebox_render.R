@@ -59,9 +59,10 @@ odebox_render_stan <- function(model, solver = NULL, data_block = NULL,
     "",
     data_block,
     "",
-    odebox_parameters_block(model$parms, n_state, odebox_init_constraints(model, likelihood)),
+    odebox_parameters_block(model$parms, n_state, odebox_init_constraints(model, likelihood),
+                            odebox_init_fixed(model, likelihood)),
     "",
-    odebox_render_transformed_parameters(model, solver, include_predictions),
+    odebox_render_transformed_parameters(model, solver, include_predictions, likelihood),
     "",
     odebox_model_block(model$parms, n_state, likelihood, model, include_predictions),
     "",
@@ -172,7 +173,9 @@ odebox_solver_call <- function(model, solver, times) {
 #' @param solver Solver object
 #' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
 #' @noRd
-odebox_render_transformed_parameters <- function(model, solver, include_predictions = "fitted") {
+odebox_render_transformed_parameters <- function(model, solver, include_predictions = "fitted",
+                                                 likelihood = NULL) {
+  init_lines <- if (is.null(likelihood)) character(0) else odebox_init_assembly(model, likelihood)
   n_state <- length(model$state)
   n_parms <- length(model$parms)
 
@@ -184,6 +187,7 @@ odebox_render_transformed_parameters <- function(model, solver, include_predicti
     # Solve for the full period and extract the observation times
     return(c(
       "transformed parameters {",
+      init_lines,
       theta_construction,
       "",
       "  // Solve ODE for FULL period",
@@ -203,6 +207,7 @@ odebox_render_transformed_parameters <- function(model, solver, include_predicti
 
   c(
     "transformed parameters {",
+    init_lines,
     theta_construction,
     paste0("  array[N] vector[", n_state, "] sol = ", odebox_solver_call(model, solver, "ts"), ";"),
     paste0("  array[N, ", n_state, "] real z;"),
@@ -335,8 +340,12 @@ odebox_render_predict <- function(model, solver, likelihood) {
     odebox_forcing_data_decl(model),
     "}",
     "",
-    odebox_parameters_block(model$parms, n_state, odebox_init_constraints(model, likelihood)),
+    odebox_parameters_block(model$parms, n_state, odebox_init_constraints(model, likelihood),
+                            odebox_init_fixed(model, likelihood)),
     "",
+    if (any(odebox_init_fixed(model, likelihood))) {
+      c("transformed parameters {", odebox_init_assembly(model, likelihood), "}", "")
+    },
     gq,
     "}"
   )

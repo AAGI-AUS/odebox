@@ -36,8 +36,8 @@ rows <- function(d, k) d$y_idx[seq_len(d$N_y[k]), k]
 check_density <- function(spec_a, spec_b, dens_a, dens_b, y, init = c(a = 4.6, b = 1.3),
                           points = NULL) {
   lik <- odebox_create_likelihood(list(
-    a = c(spec_a, list(error_prior = "normal(0, 1)", init_prior = "normal(5, 2)")),
-    b = c(spec_b, list(error_prior = "normal(0, 1)", init_prior = "normal(1, 1)"))
+    a = c(spec_a, list(error_prior = "normal(0, 1)", init = "normal(5, 2)")),
+    b = c(spec_b, list(error_prior = "normal(0, 1)", init = "normal(1, 1)"))
   ))
   solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
   code <- odebox_render_stan(decay_model(), solver, likelihood = lik, include_predictions = "none")
@@ -149,4 +149,40 @@ test_that("an unbounded initial state can be negative, next to a bounded one", {
       list(k = 0.3, z_init = c(-6, 0.8), sigma = c(0.1, 0.6))
     )
   )
+})
+
+test_that("a fixed initial state has no prior and is not a parameter", {
+  skip_on_cran()
+  skip_if_no_cmdstan()
+  # a starts at exactly 4.6; b is estimated with prior normal(1, 1)
+  lik <- odebox_create_likelihood(list(
+    a = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)", init = 4.6),
+    b = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)",
+             init = "normal(1, 1)")
+  ))
+  solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
+  code <- odebox_render_stan(decay_model(), solver, likelihood = lik, include_predictions = "none")
+  mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE,
+                                 compile_model_methods = TRUE)
+  d <- odebox_prepare_data(decay_model(), obs, solver = solver, verbose = FALSE)
+
+  points <- list(
+    list(k = 0.4, z_init_free = array(1), sigma = c(0.2, 0.3)),
+    list(k = 0.7, z_init_free = array(1.5), sigma = c(0.5, 0.1)),
+    list(k = 0.3, z_init_free = array(0.8), sigma = c(0.1, 0.6))
+  )
+  fit <- mod$sample(data = d, fixed_param = TRUE, chains = 1, iter_sampling = 1,
+                    init = list(points[[1]]), refresh = 0, show_messages = FALSE)
+  stan_lp <- vapply(points, function(p) {
+    fit$log_prob(fit$unconstrain_variables(p), jacobian = FALSE)
+  }, numeric(1))
+  r_lp <- vapply(points, function(p) {
+    z0 <- c(4.6, p$z_init_free)
+    z <- decay_solution(as.numeric(d$ts), p$k, z0)
+    stats::dnorm(p$k, 0.5, 0.2, log = TRUE) + sum(stats::dnorm(p$sigma, 0, 1, log = TRUE)) +
+      stats::dnorm(z0[2], 1, 1, log = TRUE) +
+      sum(stats::dnorm(d$y[, 1], z[, 1], p$sigma[1], log = TRUE)) +
+      sum(stats::dnorm(d$y[, 2], z[, 2], p$sigma[2], log = TRUE))
+  }, numeric(1))
+  expect_equal(diff(stan_lp), diff(r_lp), tolerance = 1e-6)
 })

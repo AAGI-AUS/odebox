@@ -9,10 +9,11 @@ odebox_create_likelihood(states)
 \arguments{
 \item{states}{Named list where each element specifies likelihood for a
 state variable. Each state needs \code{distribution}, \code{link}, \code{error_prior}
-(the prior on \code{sigma}) and \code{init_prior} (the prior on the initial state).
+(the prior on \code{sigma}) and \code{init} (the initial state: a prior string when it
+is estimated, or a number when it is known).
 Optional: \code{init_constraints}, \code{init_distribution}, \code{init_link}.
-\code{init_error_prior}, the
-former name of \code{init_prior}, is accepted with a warning.}
+\code{init_prior} and \code{init_error_prior}, former names of \code{init}, are accepted
+with a warning.}
 }
 \value{
 A likelihood object for use with \code{\link[=odebox_fit]{odebox_fit()}}
@@ -33,9 +34,11 @@ is the ODE solution for the state and \code{sigma} its error parameter:
 With \code{"log"}, \code{"logit"} or \code{"probit"} links on a normal distribution, the
 observations must be on the transformed scale.
 
-The initial state of each state variable (at \code{t0}) is a parameter with
-prior \code{init_prior} and bounds \code{init_constraints}, written like a parameter's
-constraints. By default it is positive (\code{"<lower=0>"}), or between 0 and 1
+Each state's initial state (at \code{t0}) is set by \code{init}. A number fixes it at
+that known value, e.g. \code{init = 0} for thermal time at emergence: it is then
+not estimated and needs no prior. A Stan prior string, e.g.
+\code{init = "normal(0.01, 0.01)"}, makes it a parameter with that prior and
+bounds \code{init_constraints}, written like a parameter's constraints. By default it is positive (\code{"<lower=0>"}), or between 0 and 1
 when a logit or probit link needs it; use \code{""} for a state that can be
 negative. With a lower bound, a prior such as \code{"normal(0.01, 0.01)"} is
 truncated at it. Values observed at \code{t0} (the \code{initial_conditions} given to
@@ -50,13 +53,13 @@ likelihood <- odebox_create_likelihood(
       distribution = "lognormal",
       link = "log",
       error_prior = "lognormal(-1, 1)",
-      init_prior = "lognormal(log(30), 1)"
+      init = "lognormal(log(30), 1)"
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
       error_prior = "lognormal(-1, 1)",
-      init_prior = "lognormal(log(5), 1)"
+      init = "lognormal(log(5), 1)"
     )
   )
 )

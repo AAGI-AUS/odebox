@@ -380,19 +380,19 @@ wheat_likelihood <- odebox_create_likelihood(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 50)",
-      init_prior = "normal(0, 10)"
+      init = 0  # known: thermal time is zero at emergence
     ),
     Count = list(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 1)",
-      init_prior = "normal(0, 1)"
+      init = "normal(0, 1)"
     ),
     GAI = list(
       distribution = "normal",
       link = "identity",
       error_prior = "normal(0, 0.5)",
-      init_prior = "normal(0.01, 0.01)"
+      init = "normal(0.01, 0.01)"
     )
   )
 )
@@ -400,17 +400,28 @@ wheat_likelihood <- odebox_create_likelihood(
 
 # Fit the model
 
-The simulation starts at emergence (day 1), so `t0 = 1` and the initial
-conditions are the values at emergence.
+The simulation starts at emergence (day 1), so `t0 = 1`. Thermal time is zero
+at emergence by definition, so its initial value is fixed (`init = 0` above)
+rather than estimated. The head count and green area index at emergence are
+estimated, with the priors in `init`, and their values measured at emergence
+are passed as `initial_conditions`: observations of those starting values.
+
+The head-count rate `r` needs a starting value for the sampler. Stan starts a
+positive parameter anywhere between 0.13 and 7.4 by default, far above the
+values that fit (about 0.025). Beyond a certain size, any `r` makes the head
+count jump to `maxcount` at once, so the 10-day samples cannot tell these values
+apart, and a chain that starts there can stay there. `init` starts `r` at 0.03
+in every chain; the other parameters keep Stan's default starts.
 
 ```{r fit-model}
 wheat_fit <- odebox_fit(
   wheat_model, wheat_likelihood, wheat_solver,
   data = wheat_data$observations,
   time = "dae",
-  initial_conditions = c(TT = 0, Count = 0.1, GAI = 0.01),
+  initial_conditions = c(Count = 0.1, GAI = 0.01),
   forcing = wheat_data$forcing_data,
   t0 = 1,
+  init = function() list(r = 0.03),
   chains = 4,
   parallel_chains = 4,
   iter_warmup = 1000,
