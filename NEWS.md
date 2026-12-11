@@ -17,6 +17,13 @@ driven by forcing data.
 * `odebox_stancode()` returns the generated Stan code of a fit.
 * Compiled Stan programs are cached (`getOption("odebox.stan_dir")`), and
   solver settings are passed as data, so changing them does not recompile.
+* Helper functions for rate equations are written as ordinary R functions and
+  passed to `odebox_create_model()` in a named list,
+  `functions = list(lai = function(B, sla) sla * B)`. odebox translates them to
+  Stan (arithmetic, Stan's mathematical functions, local variables and
+  `if`/`else`), orders them so that each is defined before the helpers that
+  call it, and uses them unchanged in the deSolve export.
+  `odebox_function_stan()` shows the generated Stan code.
 * New vignette: soybean growth, fitting field plots one at a time and comparing
   with nonlinear least squares.
 
@@ -30,6 +37,12 @@ driven by forcing data.
   matching its random-number generator; it used `log(z)` as its shape. The
   probit link now uses `inv_Phi()` (it used the inverse link). The Poisson
   likelihood is removed until observations can be integers.
+* `odebox_create_function()` no longer takes `name`: a helper's name is its
+  name in the `functions` list, or is read from its Stan `signature`. Its first
+  argument is now an R function to translate; helpers written in Stan keep
+  `signature` and `body`, and `definition` is now written as a comment in the
+  Stan code. `odebox_render_desolve()` needs `functions` only for helpers
+  written in Stan.
 * Removed from the exported functions: `odebox_create_solver()`,
   `odebox_extract_predictions()`, `odebox_transformed_data_block()` and the
   block renderers `odebox_data_block()`, `odebox_model_block()`,

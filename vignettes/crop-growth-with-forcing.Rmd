@@ -174,9 +174,8 @@ radiation_forcing <- odebox_create_forcing(
 ## Define helper functions
 
 The green fraction, the green leaf area index and the light interception are
-written as helper functions with `odebox_create_function()`. Each is a short
-function in the Stan language, with its signature and body. Helpers can call
-each other, so the state equation below reads like the model.
+written as helper functions: ordinary R functions of single numbers. Helpers can
+call each other, so the state equation below reads like the model.
 
 The helpers use `t`, the time of the ODE (here, days after sowing). `t` can be
 used in any equation or helper function, like a parameter or a forcing. LAR is
@@ -184,30 +183,27 @@ fixed at 0.008 m²/g in `lai()` (see the model description).
 
 
 ``` r
-green_fn <- odebox_create_function(
-  name = "green",
-  definition = "Green fraction of the canopy",
-  signature = "real green(real t, real t_sen)",
-  body = "return inv_logit(-(t - t_sen) / 7);"
-)
-
-lai_fn <- odebox_create_function(
-  name = "lai",
-  definition = "Green leaf area index",
-  signature = "real lai(real B, real t, real t_sen)",
-  body = "return 0.008 * B * green(t, t_sen);"
-)
-
-f_int_fn <- odebox_create_function(
-  name = "f_int",
-  definition = "Fraction of light intercepted (Beer's law)",
-  signature = "real f_int(real LAI, real kappa)",
-  body = "return 1 - exp(-kappa * LAI);"
-)
+green <- function(t, t_sen) inv_logit(-(t - t_sen) / 7)
+lai <- function(B, t, t_sen) 0.008 * B * green(t, t_sen)
+f_int <- function(LAI, kappa) 1 - exp(-kappa * LAI)
 ```
 
-`inv_logit(-x)` is Stan's way of writing $1 / (1 + e^{x})$, so `green()` is the
-$g(t)$ of the model description.
+`inv_logit()` is Stan's name for the logistic function $1 / (1 + e^{-x})$
+(`plogis()` in R), so `green()` is the $g(t)$ of the model description. Helpers
+and rate equations can use Stan's function names; odebox supplies R versions of
+them when the model runs in deSolve. A helper sees only its arguments, so
+parameters such as `t_sen` are passed in from the equation.
+
+odebox translates each helper to Stan when the model is built.
+`odebox_function_stan()` shows the result:
+
+
+``` r
+cat(odebox_function_stan(lai), sep = "\n")
+real lai(real B, real t, real t_sen) {
+  return 0.008 * B * green(t, t_sen);
+}
+```
 
 ## Define the state variable
 
@@ -255,7 +251,8 @@ t_sen_param <- odebox_create_parameter(
 
 ## Assemble the model with forcing
 
-The helper functions are passed to the model with `functions`.
+The helper functions are passed to the model with `functions`, a named list:
+the names are the function names used in the equations.
 
 
 ``` r
@@ -264,7 +261,7 @@ wheat_model <- odebox_create_model(
   state = list(biomass_state),
   parms = list(RUE_param, k_param, t_sen_param),
   forcing = list(radiation_forcing),
-  functions = list(green_fn, lai_fn, f_int_fn)
+  functions = list(green = green, lai = lai, f_int = f_int)
 )
 ```
 
@@ -335,17 +332,17 @@ wheat_fit
 #> # A tibble: 5 × 8
 #>   variable      mean     sd       q5      q95  rhat ess_bulk ess_tail
 #>   <chr>        <dbl>  <dbl>    <dbl>    <dbl> <dbl>    <dbl>    <dbl>
-#> 1 RUE         1.10   0.113    0.941    1.30    1.00    1216.    1484.
-#> 2 kappa       0.455  0.0565   0.363    0.549   1.00    1241.    1395.
-#> 3 t_sen     125.     3.46   119.     130.      1.00    1388.     853.
-#> 4 z_init[1]  14.7    0.587   13.8     15.7     1.00    2018.    2133.
-#> 5 sigma[1]    0.0704 0.0123   0.0536   0.0927  1.00    2267.    2166.
+#> 1 RUE         1.10   0.110    0.936    1.30    1.00    1369.    1869.
+#> 2 kappa       0.456  0.0558   0.366    0.550   1.00    1381.    1803.
+#> 3 t_sen     125.     3.40   120.     131.      1.00    1538.    1269.
+#> 4 z_init[1]  14.7    0.597   13.7     15.7     1.00    2044.    1881.
+#> 5 sigma[1]    0.0705 0.0127   0.0527   0.0942  1.00    1645.    1761.
 ```
 
 
 
 The posterior means and 90% credible intervals are RUE 1.10 [0.94, 1.30] g/MJ,
-$\kappa$ 0.46 [0.36, 0.55] and $t_{\mathrm{sen}}$ 125 [119, 130] days.
+$\kappa$ 0.46 [0.37, 0.55] and $t_{\mathrm{sen}}$ 125 [120, 131] days.
 All three intervals cover the true values
 (RUE = 1, $\kappa$ = 0.5,
 $t_{\mathrm{sen}}$ = 125).
@@ -430,7 +427,7 @@ would shift with the weather too.
 # Summary
 
 This vignette fitted a radiation-use-efficiency crop model driven by daily
-radiation with `odebox_fit()`. Helper functions from `odebox_create_function()`
+radiation with `odebox_fit()`. Helper functions written in R
 kept the rate equation readable, and the ODE time `t` drove the canopy
 senescence. `predict()` with `newforcing` then compared the fitted season with a
 duller one, without refitting.

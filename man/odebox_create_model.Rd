@@ -15,7 +15,11 @@ odebox_create_model(name, state, parms, forcing = NULL, functions = NULL)
 
 \item{forcing}{List of forcing variables (from odebox_create_forcing)}
 
-\item{functions}{List of custom functions (from odebox_create_function)}
+\item{functions}{Optional named list of helper functions that rate
+equations can call: R functions, translated to Stan, or objects from
+\code{\link[=odebox_create_function]{odebox_create_function()}}. The list names are the function names, e.g.
+\code{list(lai = function(B, sla) sla * B)}. See \code{\link[=odebox_create_function]{odebox_create_function()}}
+for what R code can be translated.}
 }
 \description{
 Create an odebox ODE model object

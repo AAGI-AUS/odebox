@@ -24,8 +24,10 @@ as in the Stan code.}
 
 \item{indep_col}{Name of the independent variable column in \code{forcing_data}}
 
-\item{functions}{Named list of R functions that replace the model's custom
-Stan functions (from \code{\link[=odebox_create_function]{odebox_create_function()}})}
+\item{functions}{Named list of R versions of helper functions written in
+Stan (with \code{signature} and \code{body} in \code{\link[=odebox_create_function]{odebox_create_function()}}). Helpers
+written in R are used as they are and need no entry here; an entry with
+the same name replaces them.}
 }
 \description{
 Returns a function \code{f(t, y, parms)} for \code{\link[deSolve:ode]{deSolve::ode()}}. Rate equations

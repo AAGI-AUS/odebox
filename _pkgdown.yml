@@ -61,6 +61,7 @@ reference:
       - odebox_create_parameter
       - odebox_create_forcing
       - odebox_create_function
+      - odebox_function_stan
       - odebox_create_model
       - odebox_create_likelihood
       - print.odebox_forcing

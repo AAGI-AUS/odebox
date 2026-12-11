@@ -226,18 +226,17 @@ temp_plot / pheno_plot
 
 # Model specification
 
-## Define a custom function
+## Define a helper function
 
-We first define a smooth switching function to control transitions in the model:
+We first define a smooth switch, an R function that rises from 0 to 1 as `x`
+passes `threshold`; `steepness` sets how sharply. Rate equations use it to turn
+processes on and off. `inv_logit()` is Stan's name for the logistic function
+(`plogis()` in R).
 
 ```{r define-function}
-# Define a smooth switching function for model transitions
-ratio_switch <- odebox_create_function(
-  name = "ratio_switch",
-  definition = "Generic ratio-based switching function",
-  signature = "real ratio_switch(real x, real threshold, real steepness)",
-  body = "return inv_logit(steepness * (x/threshold - 1));"
-)
+ratio_switch <- function(x, threshold, steepness) {
+  inv_logit(steepness * (x / threshold - 1))
+}
 ```
 
 ## Define the forcing variable
@@ -355,13 +354,13 @@ wheat_params <- list(Tbase_param, r_param, maxcount_param, TTL_param,
 ## Assemble the model
 
 ```{r create-model}
-# Create the complete wheat phenology model with temperature forcing and custom functions
+# Create the complete wheat phenology model with temperature forcing and the helper function
 wheat_model <- odebox_create_model(
   name = "wheat_phenology_ode",
   state = wheat_states,
   parms = wheat_params,
   forcing = list(temperature_forcing),
-  functions = list(ratio_switch)
+  functions = list(ratio_switch = ratio_switch)
 )
 ```
 

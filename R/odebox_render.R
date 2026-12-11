@@ -83,22 +83,15 @@ odebox_functions_block <- function(model, solver) {
   )
 }
 
-# User-defined Stan helper functions
+# User-defined Stan helper functions, already translated and ordered by
+# odebox_prepare_functions()
 odebox_render_custom_functions <- function(model) {
   if (is.null(model$functions) || length(model$functions) == 0) {
     return(character(0))
   }
-
   out <- "  // User-defined helper functions"
   for (func in model$functions) {
-    if (inherits(func, "odebox_function")) {
-      if (!is.character(func$body) || length(func$body) == 0) {
-        stop("Function '", func$name, "' must have a non-empty body", call. = FALSE)
-      }
-      # Add indentation if not already present
-      body <- ifelse(grepl("^  ", func$body), func$body, paste0("    ", func$body))
-      out <- c(out, "", paste0("  ", func$signature, " {"), body, "  }")
-    }
+    out <- c(out, "", paste0("  ", odebox_function_lines(func)))
   }
   c(out, "")
 }
@@ -370,7 +363,12 @@ odebox_stan_r_functions <- list(
   Phi = stats::pnorm,
   inv_Phi = stats::qnorm,
   step = function(x) as.numeric(x >= 0),
-  int_step = function(x) as.numeric(x > 0)
+  int_step = function(x) as.numeric(x > 0),
+  ceil = ceiling,
+  tgamma = gamma,
+  log1m = function(x) log1p(-x),
+  log1p_exp = function(x) log1p(exp(x)),
+  log_inv_logit = function(x) stats::plogis(x, log.p = TRUE)
 )
 
 #' Render deSolve-compatible function from ODEBox model
@@ -386,8 +384,10 @@ odebox_stan_r_functions <- list(
 #'   Values are interpolated linearly and held constant outside the data range,
 #'   as in the Stan code.
 #' @param indep_col Name of the independent variable column in `forcing_data`
-#' @param functions Named list of R functions that replace the model's custom
-#'   Stan functions (from [odebox_create_function()])
+#' @param functions Named list of R versions of helper functions written in
+#'   Stan (with `signature` and `body` in [odebox_create_function()]). Helpers
+#'   written in R are used as they are and need no entry here; an entry with
+#'   the same name replaces them.
 #' @export
 odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, indep_col = "time",
                                   functions = list()) {
@@ -398,15 +398,25 @@ odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, indep
   state_names <- vapply(model$state, function(s) s$name, character(1))
   deps <- odebox_state_dependencies(model$state)
 
-  custom_names <- vapply(model$functions %||% list(), function(f) f$name, character(1))
-  missing_functions <- setdiff(custom_names, names(functions))
+  helpers <- model$functions %||% list()
+  stan_only <- names(helpers)[vapply(helpers, function(f) is.null(f$fun), logical(1))]
+  missing_functions <- setdiff(stan_only, names(functions))
   if (length(missing_functions) > 0) {
-    stop("Provide R versions of the model's custom Stan functions through `functions`: ",
+    stop("Provide R versions of the helper functions written in Stan through `functions`: ",
          paste(missing_functions, collapse = ", "), call. = FALSE)
   }
 
   env <- new.env(parent = asNamespace("stats"))
   list2env(odebox_stan_r_functions, envir = env)
+  # Helpers written in R run as they are, and see the Stan function names
+  # and each other, as in the Stan program
+  for (f in helpers) {
+    if (!is.null(f$fun)) {
+      fun <- f$fun
+      environment(fun) <- env
+      assign(f$name, fun, envir = env)
+    }
+  }
   list2env(functions, envir = env)
 
   forcing_lines <- character(0)

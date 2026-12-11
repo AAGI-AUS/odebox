@@ -45,7 +45,7 @@ Suggests:
 VignetteBuilder: 
     knitr
 Additional_repositories: https://stan-dev.r-universe.dev
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2
 Config/testthat/edition: 3
 Encoding: UTF-8
 Note: This package adapts code from odemodeling (BSD 3-Clause License; see

@@ -110,29 +110,17 @@ odebox_check_uniform_bounds <- function(name, prior, constraints) {
   invisible()
 }
 
-#' Create an odebox custom function for Stan functions block
-#'
-#' @param name Name of the function
-#' @param definition Description of what the function does
-#' @param signature Stan function signature (e.g., "real my_func(real x, real y)")
-#' @param body Character vector of Stan function body lines
-#' @export
-odebox_create_function <- function(name, definition, signature, body) {
-  structure(list(
-    name = name,
-    definition = definition,
-    signature = signature,
-    body = body
-  ), class = "odebox_function")
-}
-
 #' Create an odebox ODE model object
 #'
 #' @param name Name of the ODE function
 #' @param state List of state variables (from odebox_create_state)
 #' @param parms List of parameters (from odebox_create_parameter)
 #' @param forcing List of forcing variables (from odebox_create_forcing)
-#' @param functions List of custom functions (from odebox_create_function)
+#' @param functions Optional named list of helper functions that rate
+#'   equations can call: R functions, translated to Stan, or objects from
+#'   [odebox_create_function()]. The list names are the function names, e.g.
+#'   `list(lai = function(B, sla) sla * B)`. See [odebox_create_function()]
+#'   for what R code can be translated.
 #' @export
 odebox_create_model <- function(name, state, parms, forcing = NULL, functions = NULL) {
   structure(list(
@@ -140,7 +128,7 @@ odebox_create_model <- function(name, state, parms, forcing = NULL, functions = 
     state = state,
     parms = parms,
     forcing = forcing,
-    functions = functions
+    functions = odebox_prepare_functions(functions)
   ), class = "odebox_model")
 }
 

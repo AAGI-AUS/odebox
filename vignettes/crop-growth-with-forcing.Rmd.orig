@@ -181,39 +181,31 @@ radiation_forcing <- odebox_create_forcing(
 ## Define helper functions
 
 The green fraction, the green leaf area index and the light interception are
-written as helper functions with `odebox_create_function()`. Each is a short
-function in the Stan language, with its signature and body. Helpers can call
-each other, so the state equation below reads like the model.
+written as helper functions: ordinary R functions of single numbers. Helpers can
+call each other, so the state equation below reads like the model.
 
 The helpers use `t`, the time of the ODE (here, days after sowing). `t` can be
 used in any equation or helper function, like a parameter or a forcing. LAR is
 fixed at 0.008 m²/g in `lai()` (see the model description).
 
 ```{r define-functions}
-green_fn <- odebox_create_function(
-  name = "green",
-  definition = "Green fraction of the canopy",
-  signature = "real green(real t, real t_sen)",
-  body = "return inv_logit(-(t - t_sen) / 7);"
-)
-
-lai_fn <- odebox_create_function(
-  name = "lai",
-  definition = "Green leaf area index",
-  signature = "real lai(real B, real t, real t_sen)",
-  body = "return 0.008 * B * green(t, t_sen);"
-)
-
-f_int_fn <- odebox_create_function(
-  name = "f_int",
-  definition = "Fraction of light intercepted (Beer's law)",
-  signature = "real f_int(real LAI, real kappa)",
-  body = "return 1 - exp(-kappa * LAI);"
-)
+green <- function(t, t_sen) inv_logit(-(t - t_sen) / 7)
+lai <- function(B, t, t_sen) 0.008 * B * green(t, t_sen)
+f_int <- function(LAI, kappa) 1 - exp(-kappa * LAI)
 ```
 
-`inv_logit(-x)` is Stan's way of writing $1 / (1 + e^{x})$, so `green()` is the
-$g(t)$ of the model description.
+`inv_logit()` is Stan's name for the logistic function $1 / (1 + e^{-x})$
+(`plogis()` in R), so `green()` is the $g(t)$ of the model description. Helpers
+and rate equations can use Stan's function names; odebox supplies R versions of
+them when the model runs in deSolve. A helper sees only its arguments, so
+parameters such as `t_sen` are passed in from the equation.
+
+odebox translates each helper to Stan when the model is built.
+`odebox_function_stan()` shows the result:
+
+```{r show-function-stan, comment = ""}
+cat(odebox_function_stan(lai), sep = "\n")
+```
 
 ## Define the state variable
 
@@ -259,7 +251,8 @@ t_sen_param <- odebox_create_parameter(
 
 ## Assemble the model with forcing
 
-The helper functions are passed to the model with `functions`.
+The helper functions are passed to the model with `functions`, a named list:
+the names are the function names used in the equations.
 
 ```{r create-wheat-model}
 wheat_model <- odebox_create_model(
@@ -267,7 +260,7 @@ wheat_model <- odebox_create_model(
   state = list(biomass_state),
   parms = list(RUE_param, k_param, t_sen_param),
   forcing = list(radiation_forcing),
-  functions = list(green_fn, lai_fn, f_int_fn)
+  functions = list(green = green, lai = lai, f_int = f_int)
 )
 ```
 
@@ -408,7 +401,7 @@ would shift with the weather too.
 # Summary
 
 This vignette fitted a radiation-use-efficiency crop model driven by daily
-radiation with `odebox_fit()`. Helper functions from `odebox_create_function()`
+radiation with `odebox_fit()`. Helper functions written in R
 kept the rate equation readable, and the ODE time `t` drove the canopy
 senescence. `predict()` with `newforcing` then compared the fitted season with a
 duller one, without refitting.

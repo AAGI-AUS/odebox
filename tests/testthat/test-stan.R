@@ -115,3 +115,46 @@ test_that("Euler steps land exactly on output times", {
   z <- stan_solve(m, odebox_ode_euler(dt = 0.3), d, c(k = 1.5), 2)
   expect_equal(as.numeric(z), 2 + 1.5 * (times - 0.2), tolerance = 1e-10)
 })
+
+test_that("helpers written in R give the same trajectories in Stan and deSolve", {
+  skip_on_cran()
+  skip_if_no_cmdstan()
+  skip_if_not_installed("deSolve")
+
+  # Canopy growth with senescence: helpers that call each other, a local
+  # variable, an if/else branch and a forcing variable passed as an argument
+  m <- odebox_create_model(
+    "canopy",
+    state = list(odebox_create_state("B", "Biomass", "g/m2",
+                                     ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation)),
+    parms = list(
+      odebox_create_parameter("RUE", "Radiation use efficiency", "g/MJ", "normal(1.4, 0.3)", "<lower=0>"),
+      odebox_create_parameter("kappa", "Extinction coefficient", "-", "normal(0.5, 0.1)", "<lower=0>"),
+      odebox_create_parameter("t_sen", "Onset of senescence", "day", "normal(40, 5)", "<lower=0>")
+    ),
+    forcing = list(odebox_create_forcing("radiation", "Solar radiation", "MJ/m2/day")),
+    functions = list(
+      f_int = function(LAI, kappa) if (LAI > 0) 1 - exp(-kappa * LAI) else 0,
+      lai = function(B, t, t_sen) {
+        sla <- 0.008
+        sla * B * green(t, t_sen)
+      },
+      green = function(t, t_sen) inv_logit(-(t - t_sen) / 7)
+    )
+  )
+  expect_valid_stan(odebox_render_stan(m, odebox_ode_rk45(), likelihood = rue_likelihood(),
+                                       include_predictions = "full"))
+
+  weather <- data.frame(time = 0:60, radiation = 18 + 5 * sin((0:60) / 6))
+  p <- c(RUE = 1.3, kappa = 0.55, t_sen = 35)
+  y0 <- c(B = 20)
+  times <- c(5, 12.5, 20, 33, 47, 60)
+  d <- odebox_prepare_data(m, data.frame(time = times, B = 1), initial_conditions = y0,
+                           forcing_data = weather, verbose = FALSE)
+  z <- stan_solve(m, odebox_ode_rk45(1e-10, 1e-10, 1e6), d, p, y0)
+  f <- odebox_render_desolve(m, forcing_data = weather)
+  ref <- deSolve::ode(y0, sort(unique(c(0, times, weather$time))), f, p,
+                      method = "lsoda", rtol = 1e-10, atol = 1e-10)
+  ref <- ref[match(times, ref[, "time"]), -1, drop = FALSE]
+  expect_equal(z, unname(ref), tolerance = 1e-5)
+})
