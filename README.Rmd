@@ -57,7 +57,6 @@ previous one:
 1. Lotka-Volterra: a first ODE model
 2. Soybean growth: fitting many plots
 3. Crop growth: adding weather forcing
-4. Wheat phenology: several states with forcing
 
 This is a first version: each fit covers one time series, such as one plot.
 Fitting many series together, with parameters that vary between groups such as

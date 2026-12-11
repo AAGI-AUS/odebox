@@ -37,8 +37,6 @@ navbar:
           href: articles/soybean-growth.html
         - text: "Crop growth: adding weather forcing"
           href: articles/crop-growth-with-forcing.html
-        - text: "Wheat phenology: several states with forcing"
-          href: articles/wheat-phenology-modelling.html
 
 home:
   title: "odebox: a toolbox for building and fitting ODE models in Stan"
@@ -50,7 +48,6 @@ articles:
       - lotka-volterra
       - soybean-growth
       - crop-growth-with-forcing
-      - wheat-phenology-modelling
 
 reference:
   - title: Build a model

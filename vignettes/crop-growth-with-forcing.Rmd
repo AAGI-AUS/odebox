@@ -11,13 +11,16 @@ vignette: >
 
 # Introduction
 
-This vignette fits a crop growth model driven by daily weather. The weather
-enters the ODE as a forcing: a time series that the rate equation reads at each
-time step, but that the model does not predict. Once the model is fitted, the
-same posterior can predict growth under other weather without refitting.
+This vignette fits a crop growth model driven by daily weather. It adds two
+things to the earlier vignettes:
 
-The example is a synthetic wheat season in southern Australia, sown in mid-May
-and maturing in mid-October, with weekly measurements of above-ground biomass.
+* forcing data: a time series, here solar radiation, that the rate equation
+  reads at each time step but that the model does not predict. Once fitted, the
+  model predicts growth under other weather without refitting;
+* helper functions written in R, which keep the rate equation readable.
+
+The example is a simulated wheat season in southern Australia, with weekly
+measurements of above-ground biomass.
 
 ## Model description
 
@@ -50,23 +53,13 @@ Where:
   to 0 around the onset of senescence $t_{\mathrm{sen}}$ (day), over about two
   weeks
 
-Biomass only accumulates: total shoot biomass does not fall before maturity,
-because senesced leaves are still part of it. Senescence acts on the green
-canopy instead. As $g(t)$ falls, the green leaf area and the light intercepted
-fall with it, and biomass levels off at maturity.
+Senescence reduces the green canopy, not the biomass: as $g(t)$ falls, the
+crop intercepts less light, and biomass levels off at maturity. The model has
+no water, nitrogen or temperature limits to growth, so RUE absorbs them.
 
-RUE here is measured on total solar (shortwave) radiation, not on
-photosynthetically active radiation (PAR), which is about half of it. For wheat,
-RUE is about 1.0 to 1.5 g/MJ on solar radiation, and about double that on PAR.
-The true value used below, 1.0 g/MJ, is at the low end, because the model has no
-water, nitrogen or temperature limits to growth: RUE absorbs them.
-
-The extinction coefficient and the leaf area ratio enter the model only through
-their product $\kappa \cdot \mathrm{LAR}$, so the data cannot separate them. We
-fix LAR and estimate $\kappa$. In wheat, LAR falls through the season as stems
-and ears add weight, from about 1.7 to 0.25 ha/t (0.017 to 0.0025 m²/g). We use
-a mid-season value of 0.008 m²/g (0.8 ha/t); a constant LAR is a simplification
-of this decline.
+$\kappa$ and LAR enter the model only through their product, so the data cannot
+separate them. We fix LAR at 0.008 m²/g, a mid-season value for wheat, and
+estimate $\kappa$.
 
 # Load required packages
 
@@ -83,12 +76,10 @@ library(odebox)
 
 # Simulate synthetic data
 
-The season runs for 150 days from sowing, with day 1 on 15 May (day of year
-135). Daily solar radiation follows the seasonal cycle of southern Australia,
-lowest at the winter solstice (day of year 172) and rising through spring, plus
-day-to-day noise from cloud. Biomass is simulated from the model with the true
-parameter values, starting from 15 g/m² on day 1, and measured weekly with a
-multiplicative error of about 8%.
+The season runs for 150 days from sowing in mid-May. Daily solar radiation is
+lowest in winter and rises through spring, with day-to-day noise from cloud.
+Biomass is simulated from the model with known parameter values, starting from
+15 g/m² on day 1, and measured weekly with an error of about 8%.
 
 
 ``` r
@@ -381,8 +372,7 @@ plot(wheat_fit, interval = 0.9) +
 `predict()` returns the states only. The quantities inside the rate equation,
 such as the green fraction $g(t)$, the green LAI or $f_{\mathrm{int}}$, are
 computed at every solver step but not saved, so their posteriors are not
-available from the fit. Returning such derived quantities is planned for a later
-version of odebox.
+available from the fit.
 
 ## Predicting with new weather
 
@@ -418,16 +408,17 @@ ggplot(scenarios, aes(day, mean, colour = season, fill = season)) +
 
 Predicted biomass at maturity falls from 850 to
 380 g/m², a drop of 56%:
-more than the 30% cut in radiation. Less radiation means slower early growth,
-and so less leaf area to intercept light later. Senescence still begins on the
-same date, so the smaller canopy has no extra time to catch up. In a model where
-$g$ depends on thermal time rather than calendar days, the onset of senescence
-would shift with the weather too.
+more than the 30% cut in radiation, because slower early growth leaves less leaf
+area to intercept light later.
 
 # Summary
 
-This vignette fitted a radiation-use-efficiency crop model driven by daily
-radiation with `odebox_fit()`. Helper functions written in R
-kept the rate equation readable, and the ODE time `t` drove the canopy
-senescence. `predict()` with `newforcing` then compared the fitted season with a
-duller one, without refitting.
+This vignette:
+
+1. declared a forcing variable (`odebox_create_forcing()`) and passed its daily
+   values to `odebox_fit()` as `forcing_data`;
+2. wrote helper functions in R and passed them to the model with `functions`;
+   `odebox_function_stan()` shows their Stan translation;
+3. used the ODE time `t` in an equation, for canopy senescence;
+4. predicted growth under other weather with `predict(newforcing = )`, without
+   refitting.

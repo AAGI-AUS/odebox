@@ -23,9 +23,12 @@ knitr::opts_chunk$set(
 
 # Introduction
 
-This vignette demonstrates how to specify and fit a Lotka-Volterra predator-prey model using odebox and Stan. The workflow covers model specification, data preparation, fitting, and basic diagnostics.
+This vignette fits the Lotka-Volterra predator-prey model to 20 years of
+Hudson Bay hare and lynx pelt counts. It is the first odebox vignette, and
+shows the whole workflow: define the model, fit it, check the sampler, and
+predict.
 
-The Lotka-Volterra model describes the dynamics of two species: prey and predator. The system is defined by:
+The model describes two species, prey and predator:
 
 $$\frac{du}{dt} = (\alpha - \beta v) u$$
 $$\frac{dv}{dt} = (-\gamma + \delta u) v$$
@@ -274,8 +277,8 @@ odebox_stancode(fit)
 # Generate deSolve function for the model
 lv_desolve_fun <- odebox_render_desolve(lv_model, name = "lotka_volterra")
 
-# Parameters and initial state
-lv_params <- c(alpha = 1.0, beta = 0.05, gamma = 0.8, delta = 0.05)
+# Illustrative parameter values and initial state
+desolve_params <- c(alpha = 1.0, beta = 0.05, gamma = 0.8, delta = 0.05)
 lv_init <- c(u = 30, v = 4)
 lv_times <- seq(0, 20, by = 0.1)
 
@@ -284,7 +287,7 @@ lv_out <- ode(
   y = lv_init,
   times = lv_times,
   func = lv_desolve_fun,
-  parms = lv_params
+  parms = desolve_params
 )
 
 # Convert output for plotting
@@ -303,7 +306,16 @@ ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = spec
 
 # Summary
 
-This vignette specified a Lotka-Volterra model with odebox, fitted it with `odebox_fit()`, checked the sampler with bayesplot, and summarised the fit with `plot()` and `predict()`. The same model definition also runs in deSolve through `odebox_render_desolve()`.
+This vignette:
+
+1. defined the states, parameters and likelihood (`odebox_create_state()`,
+   `odebox_create_parameter()`, `odebox_create_model()`,
+   `odebox_create_likelihood()`);
+2. fitted the model with `odebox_fit()`, with the 1900 counts as observations
+   of the starting values;
+3. checked the sampler with bayesplot, and summarised the fit with `plot()` and
+   `predict()`;
+4. ran the same model in deSolve with `odebox_render_desolve()`.
 
 # Appendix: working with the Stan code directly
 
@@ -343,7 +355,7 @@ and seed, the result matches `odebox_fit()`:
 stan_model <- cmdstanr::cmdstan_model(stan_file, quiet = TRUE)
 direct_fit <- stan_model$sample(
   data = stan_data,
-  chains = 4, parallel_chains = 4, iter_warmup = 500, iter_sampling = 500,
+  chains = 4, parallel_chains = 4, iter_warmup = 1000, iter_sampling = 1000,
   seed = 123, refresh = 0, show_messages = FALSE, show_exceptions = FALSE
 )
 

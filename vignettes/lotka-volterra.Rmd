@@ -11,9 +11,12 @@ vignette: >
 
 # Introduction
 
-This vignette demonstrates how to specify and fit a Lotka-Volterra predator-prey model using odebox and Stan. The workflow covers model specification, data preparation, fitting, and basic diagnostics.
+This vignette fits the Lotka-Volterra predator-prey model to 20 years of
+Hudson Bay hare and lynx pelt counts. It is the first odebox vignette, and
+shows the whole workflow: define the model, fit it, check the sampler, and
+predict.
 
-The Lotka-Volterra model describes the dynamics of two species: prey and predator. The system is defined by:
+The model describes two species, prey and predator:
 
 $$\frac{du}{dt} = (\alpha - \beta v) u$$
 $$\frac{dv}{dt} = (-\gamma + \delta u) v$$
@@ -299,12 +302,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 34.10679 29.70247 39.23957   21.89378   52.40120
-#> 2    1     u 49.44284 42.72161 57.06264   31.80871   75.59339
-#> 3    2     u 65.87289 55.68757 76.78510   43.15967  103.32249
-#> 4    3     u 65.66669 55.16025 77.50449   41.21602  100.91963
-#> 5    4     u 38.48898 32.14957 45.64392   24.01778   59.65965
-#> 6    5     u 19.29295 16.48555 22.35519   12.33572   29.78501
+#> 1    0     u 34.10679 29.70247 39.23957   22.05160   52.79776
+#> 2    1     u 49.44284 42.72161 57.06264   32.10747   76.00243
+#> 3    2     u 65.87289 55.68757 76.78510   42.08517  102.30154
+#> 4    3     u 65.66669 55.16025 77.50449   42.37155  101.65125
+#> 5    4     u 38.48898 32.14957 45.64392   24.38593   60.68582
+#> 6    5     u 19.29295 16.48555 22.35519   12.55359   30.12293
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
@@ -405,8 +408,8 @@ odebox_stancode(fit)
 # Generate deSolve function for the model
 lv_desolve_fun <- odebox_render_desolve(lv_model, name = "lotka_volterra")
 
-# Parameters and initial state
-lv_params <- c(alpha = 1.0, beta = 0.05, gamma = 0.8, delta = 0.05)
+# Illustrative parameter values and initial state
+desolve_params <- c(alpha = 1.0, beta = 0.05, gamma = 0.8, delta = 0.05)
 lv_init <- c(u = 30, v = 4)
 lv_times <- seq(0, 20, by = 0.1)
 
@@ -415,7 +418,7 @@ lv_out <- ode(
   y = lv_init,
   times = lv_times,
   func = lv_desolve_fun,
-  parms = lv_params
+  parms = desolve_params
 )
 
 # Convert output for plotting
@@ -439,7 +442,16 @@ ggplot2::ggplot(lv_out_long, ggplot2::aes(x = time, y = population, color = spec
 
 # Summary
 
-This vignette specified a Lotka-Volterra model with odebox, fitted it with `odebox_fit()`, checked the sampler with bayesplot, and summarised the fit with `plot()` and `predict()`. The same model definition also runs in deSolve through `odebox_render_desolve()`.
+This vignette:
+
+1. defined the states, parameters and likelihood (`odebox_create_state()`,
+   `odebox_create_parameter()`, `odebox_create_model()`,
+   `odebox_create_likelihood()`);
+2. fitted the model with `odebox_fit()`, with the 1900 counts as observations
+   of the starting values;
+3. checked the sampler with bayesplot, and summarised the fit with `plot()` and
+   `predict()`;
+4. ran the same model in deSolve with `odebox_render_desolve()`.
 
 # Appendix: working with the Stan code directly
 
@@ -485,7 +497,7 @@ and seed, the result matches `odebox_fit()`:
 stan_model <- cmdstanr::cmdstan_model(stan_file, quiet = TRUE)
 direct_fit <- stan_model$sample(
   data = stan_data,
-  chains = 4, parallel_chains = 4, iter_warmup = 500, iter_sampling = 500,
+  chains = 4, parallel_chains = 4, iter_warmup = 1000, iter_sampling = 1000,
   seed = 123, refresh = 0, show_messages = FALSE, show_exceptions = FALSE
 )
 
@@ -496,10 +508,10 @@ data.frame(
   cmdstanr = direct_fit$summary(parameters)$mean
 )
 #>   parameter odebox_fit   cmdstanr
-#> 1     alpha 0.54746254 0.55146807
-#> 2      beta 0.02774847 0.02790130
-#> 3     gamma 0.79819033 0.79444089
-#> 4     delta 0.02401437 0.02387385
+#> 1     alpha 0.54746254 0.54746254
+#> 2      beta 0.02774847 0.02774847
+#> 3     gamma 0.79819033 0.79819033
+#> 4     delta 0.02401437 0.02401437
 ```
 
 The `summary()`, `plot()` and `predict()` methods need an `odebox_fit`, so with
