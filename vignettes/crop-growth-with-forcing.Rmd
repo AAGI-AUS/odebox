@@ -34,7 +34,7 @@ $$
 \dfrac{dB}{dt} &= \mathrm{RUE} \cdot f_{\mathrm{int}} \cdot R(t) \\[6pt]
 f_{\mathrm{int}} &= 1 - e^{-\kappa \cdot \mathrm{LAI}} \\[6pt]
 \mathrm{LAI} &= \mathrm{LAR} \cdot B \cdot g(t) \\[6pt]
-g(t) &= \dfrac{1}{1 + e^{(t - t_{\mathrm{sen}}) / 7}}
+g(t) &= \dfrac{1}{1 + e^{(t - t_{\mathrm{sen}}) / s}}
 \end{aligned}
 $$
 
@@ -50,8 +50,10 @@ Where:
 - $\mathrm{LAI}$ = green leaf area index (m² of green leaf per m² of ground)
 - $\mathrm{LAR}$ = leaf area ratio, the leaf area per unit of above-ground biomass (m²/g)
 - $g(t)$ = green fraction of the canopy, a decreasing logistic curve: close to 1
-  early in the season, 0.5 at the onset of senescence $t_{\mathrm{sen}}$ (day),
-  and close to 0 about three weeks later
+  early in the season and 0.5 at the onset of senescence $t_{\mathrm{sen}}$ (day)
+- $s$ = duration of senescence (day): the smaller $s$, the faster $g(t)$ falls.
+  $g(t)$ goes from 0.73 to 0.27 between $t_{\mathrm{sen}} - s$ and
+  $t_{\mathrm{sen}} + s$
 
 Senescence reduces the green canopy, not the biomass: as $g(t)$ falls, the
 crop intercepts less light, and biomass levels off at maturity. The model has
@@ -59,7 +61,8 @@ no water, nitrogen or temperature limits to growth, so RUE absorbs them.
 
 $\kappa$ and LAR enter the model only through their product, so the data cannot
 separate them. We fix LAR at 0.008 m²/g, a mid-season value for wheat, and
-estimate $\kappa$.
+estimate $\kappa$. Weekly biomass says little about how fast the canopy
+senesces, so we also fix $s$ at 7 days, and estimate $t_{\mathrm{sen}}$.
 
 # Load required packages
 
@@ -152,8 +155,9 @@ equation that gives the value from the arguments. Helpers can call each other,
 so the state equation below reads like the model.
 
 A helper sees only its arguments: parameters such as `t_sen`, states and the
-time `t` (here, days after sowing) are passed in from the rate equation. LAR is
-fixed at 0.008 m²/g in `lai` (see the model description).
+time `t` (here, days after sowing) are passed in from the rate equation. The
+fixed values are written in the equations: $s$ = 7 days in `green` and
+LAR = 0.008 m²/g in `lai` (see the model description).
 
 
 ``` r
