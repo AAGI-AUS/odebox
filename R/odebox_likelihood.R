@@ -26,25 +26,15 @@ odebox_supported_links <- list(
 #' With `"log"`, `"logit"` or `"probit"` links on a normal distribution, the
 #' observations must be on the transformed scale.
 #'
-#' Each state's initial state (at `t0`) is set by `init`. A number fixes it at
-#' that known value, e.g. `init = 0` for thermal time at emergence: it is then
-#' not estimated and needs no prior. A Stan prior string, e.g.
-#' `init = "normal(0.01, 0.01)"`, makes it a parameter with that prior and
-#' bounds `init_constraints`, written like a parameter's constraints. By default it is positive (`"<lower=0>"`), or between 0 and 1
-#' when a logit or probit link needs it; use `""` for a state that can be
-#' negative. With a lower bound, a prior such as `"normal(0.01, 0.01)"` is
-#' truncated at it. Values observed at `t0` (the `initial_conditions` given to
-#' [odebox_fit()], optional) enter the likelihood as observations of the initial
-#' state, with distribution `init_distribution` and link `init_link` (by default
-#' the state's own) and the state's `sigma`.
+#' The likelihood describes the observations only. The initial state of each
+#' state is set in [odebox_create_state()] (`initial`). Values measured at `t0`
+#' (the optional `initial_conditions` of [odebox_fit()]) are observations of
+#' that initial state, with distribution `initial_distribution` and link
+#' `initial_link` (by default the state's own) and the state's `sigma`.
 #'
-#' @param states Named list where each element specifies likelihood for a
-#'   state variable. Each state needs `distribution`, `link`, `error_prior`
-#'   (the prior on `sigma`) and `init` (the initial state: a prior string when it
-#'   is estimated, or a number when it is known).
-#'   Optional: `init_constraints`, `init_distribution`, `init_link`.
-#'   `init_prior` and `init_error_prior`, former names of `init`, are accepted
-#'   with a warning.
+#' @param states Named list with one element per observed state. Each needs
+#'   `distribution`, `link` and `error_prior` (the prior on `sigma`); optional
+#'   are `initial_distribution` and `initial_link`.
 #'
 #' @return A likelihood object for use with [odebox_fit()]
 #' @export
@@ -55,14 +45,12 @@ odebox_supported_links <- list(
 #'     u = list(
 #'       distribution = "lognormal",
 #'       link = "log",
-#'       error_prior = "lognormal(-1, 1)",
-#'       init = "lognormal(log(30), 1)"
+#'       error_prior = "lognormal(-1, 1)"
 #'     ),
 #'     v = list(
 #'       distribution = "lognormal",
 #'       link = "log",
-#'       error_prior = "lognormal(-1, 1)",
-#'       init = "lognormal(log(5), 1)"
+#'       error_prior = "lognormal(-1, 1)"
 #'     )
 #'   )
 #' )
@@ -84,49 +72,24 @@ odebox_create_likelihood <- function(states) {
       }
     }
 
-    # Former names of `init`, accepted with a warning
-    for (old in c("init_prior", "init_error_prior")) {
-      if (!is.null(spec[[old]])) {
-        warning("State ", state_name, ": '", old, "' is now 'init', which takes the prior on ",
-                "the initial state, or its value when it is known", call. = FALSE)
-        spec$init <- spec$init %||% spec[[old]]
-        spec[[old]] <- NULL
-      }
-    }
-    init <- spec$init
-    if (is.null(init)) {
-      stop("State ", state_name, " must specify 'init': a prior on its initial state, e.g. ",
-           "\"normal(0.01, 0.01)\", or its value when it is known, e.g. 0", call. = FALSE)
-    }
-    if (is.numeric(init) && length(init) == 1 && is.finite(init)) {
-      if (!is.null(spec$init_constraints)) {
-        stop("State ", state_name, ": init_constraints apply to an estimated initial state, ",
-             "not to a fixed value (init = ", init, ")", call. = FALSE)
-      }
-      spec$init_fixed <- TRUE
-      spec$init_value <- as.numeric(init)
-    } else if (is.character(init) && length(init) == 1 && !is.na(init) && nzchar(trimws(init))) {
-      spec$init_fixed <- FALSE
-      spec$init_prior <- init
-    } else {
-      stop("State ", state_name, ": 'init' must be a single number (a known initial value) ",
-           "or a Stan prior string (an estimated one)", call. = FALSE)
+    allowed <- c("distribution", "link", "error_prior", "initial_distribution", "initial_link")
+    unknown <- setdiff(names(spec), allowed)
+    if (length(unknown) > 0) {
+      hint <- if (any(grepl("^init", unknown))) {
+        " The initial state is set in odebox_create_state(initial = ...)."
+      } else ""
+      stop("State ", state_name, ": unknown fields ", paste(unknown, collapse = ", "),
+           ". Allowed: ", paste(allowed, collapse = ", "), ".", hint, call. = FALSE)
     }
 
     # Initial values use the state's settings unless given
-    spec$init_distribution <- spec$init_distribution %||% spec$distribution
-    spec$init_link <- spec$init_link %||% spec$link
+    spec$initial_distribution <- spec$initial_distribution %||% spec$distribution
+    spec$initial_link <- spec$initial_link %||% spec$link
 
     odebox_check_observation_model(spec$distribution, spec$link, state_name)
-    odebox_check_observation_model(spec$init_distribution, spec$init_link, state_name, "initial ")
+    odebox_check_observation_model(spec$initial_distribution, spec$initial_link, state_name,
+                                   "initial ")
 
-    # Bounds of the initial state, as for a parameter: positive by default, or
-    # between 0 and 1 when a logit or probit link needs it
-    if (!spec$init_fixed && is.null(spec$init_constraints)) {
-      unit_interval <- any(c(spec$link, spec$init_link) %in% c("logit", "probit"))
-      spec$init_constraints <- if (unit_interval) "<lower=0, upper=1>" else "<lower=0>"
-    }
-    if (!spec$init_fixed) odebox_parse_init_constraints(spec$init_constraints, state_name)
     states[[state_name]] <- spec
   }
 

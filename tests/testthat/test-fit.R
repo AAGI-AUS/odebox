@@ -24,8 +24,7 @@ lv_fit <- local({
       init <- y0 * exp(stats::rnorm(2, 0, 0.1))
 
       state_lik <- list(distribution = "lognormal", link = "log",
-                        error_prior = "lognormal(-1, 1)",
-                        init = "lognormal(log(10), 1)")
+                        error_prior = "lognormal(-1, 1)")
       lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
       fit <<- odebox_fit(lv_model(), lik, odebox_ode_rk45(), data = pelts, time = "year",
                          initial_conditions = init, state_mapping = c(u = "hare", v = "lynx"),
@@ -115,10 +114,11 @@ test_that("predict() uses new forcing data", {
   biomass <- data.frame(day = obs_days, B = sol[, "B"] + stats::rnorm(length(obs_days), 0, 10))
 
   lik <- odebox_create_likelihood(list(
-    B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)",
-             init = "normal(1, 1)")
+    B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)")
   ))
-  fit <- odebox_fit(rue_model(), lik, odebox_ode_euler(0.5), data = biomass, time = "day",
+  m <- rue_model()
+  m$state[[1]]$initial <- "normal(1, 1)"
+  fit <- odebox_fit(m, lik, odebox_ode_euler(0.5), data = biomass, time = "day",
                     initial_conditions = c(B = 1), forcing = weather, verbose = FALSE,
                     chains = 2, parallel_chains = 2, iter_warmup = 300, iter_sampling = 300,
                     seed = 2, refresh = 0, show_messages = FALSE, show_exceptions = FALSE)
@@ -145,15 +145,14 @@ test_that("a fixed initial state is used as given, in the fit and in predictions
   m <- odebox_create_model(
     "tt_growth",
     state = list(
-      odebox_create_state("TT", "Thermal time", "Cd", ~ 15),
-      odebox_create_state("B", "Biomass", "g", ~ r * B)
+      odebox_create_state("TT", "Thermal time", "Cd", ~ 15, initial = 0),
+      odebox_create_state("B", "Biomass", "g", ~ r * B, initial = "normal(1, 0.5)")
     ),
     parms = list(odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)", "<lower=0>"))
   )
   lik <- odebox_create_likelihood(list(
-    TT = list(distribution = "normal", link = "identity", error_prior = "normal(0, 5)", init = 0),
-    B = list(distribution = "lognormal", link = "log", error_prior = "normal(0, 0.5)",
-             init = "normal(1, 0.5)")
+    TT = list(distribution = "normal", link = "identity", error_prior = "normal(0, 5)"),
+    B = list(distribution = "lognormal", link = "log", error_prior = "normal(0, 0.5)")
   ))
   code <- odebox_render_stan(m, odebox_ode_rk45(), likelihood = lik, include_predictions = "none")
   expect_true("  vector<lower=0>[1] z_init_free; // estimated initial states" %in% code)

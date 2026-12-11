@@ -27,7 +27,8 @@
 #' @param time Name of the time column in `data` (and in `forcing`)
 #' @param initial_conditions Optional named numeric vector of values observed
 #'   at `t0`. These are measurements, not the initial state itself: the initial
-#'   state of each state is set by `init` in the likelihood (`z_init`), and
+#'   state of each state is set by `initial` in [odebox_create_state()]
+#'   (`z_init`), and
 #'   a value given here is an observation of it with the same measurement error
 #'   as the later observations. Leave a state out (or use `NA`), or leave the
 #'   argument out, when it was not measured at `t0`; its initial state is then
@@ -45,8 +46,8 @@
 #'   unconstrained scale, i.e. 0.13 to 7.4 for a positive parameter), a number,
 #'   a list per chain or a function returning a list, e.g.
 #'   `function() list(r = 0.03)`; parameters left out start at Stan's default.
-#'   These are not the ODE's initial states, which are set by `init` in
-#'   [odebox_create_likelihood()]. A named argument here also stops `init`
+#'   These are not the ODE's initial states, which are set by `initial` in
+#'   [odebox_create_state()]. A named argument here also stops `init`
 #'   from being matched to `initial_conditions`
 #' @param verbose If `TRUE`, say when the Stan program is compiled
 #' @param ... Arguments passed to cmdstanr's `$sample()`, such as `chains`,
@@ -62,8 +63,10 @@
 #' lv <- odebox_create_model(
 #'   name = "lv",
 #'   state = list(
-#'     odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u),
-#'     odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v)
+#'     odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u,
+#'                         initial = "lognormal(log(30), 1)"),
+#'     odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v,
+#'                         initial = "lognormal(log(5), 1)")
 #'   ),
 #'   parms = list(
 #'     odebox_create_parameter("alpha", "Prey growth", "1/year", "normal(1, 0.5)", "<lower=0>"),
@@ -72,8 +75,7 @@
 #'     odebox_create_parameter("delta", "Conversion", "1/year", "normal(0.05, 0.05)", "<lower=0>")
 #'   )
 #' )
-#' state_lik <- list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)",
-#'                   init = "lognormal(log(10), 1)")
+#' state_lik <- list(distribution = "lognormal", link = "log", error_prior = "lognormal(-1, 1)")
 #' lik <- odebox_create_likelihood(list(u = state_lik, v = state_lik))
 #'
 #' fit <- odebox_fit(lv, lik, odebox_ode_rk45(), data = pelts, time = "year",
@@ -173,7 +175,7 @@ odebox_fit_variables <- function(x) {
 # Parameters of the fitted program, in declaration order, as standalone
 # generated quantities need them
 odebox_sampled_variables <- function(x) {
-  fixed <- odebox_init_fixed(x$model, x$likelihood)
+  fixed <- odebox_init_fixed(x$model)
   init <- if (all(!fixed)) "z_init" else if (any(!fixed)) "z_init_free"
   c(vapply(x$model$parms, function(p) p$name, character(1)), init, "sigma")
 }

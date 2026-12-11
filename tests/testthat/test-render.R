@@ -64,8 +64,8 @@ test_that("full mode reads observation indices from the data", {
 
 test_that("predictions follow model state order whatever the likelihood order", {
   lik <- dep_likelihood(c("TT", "C", "L"))
-  lik$states$TT$distribution <- lik$states$TT$init_distribution <- "lognormal"
-  lik$states$TT$link <- lik$states$TT$init_link <- "log"
+  lik$states$TT$distribution <- lik$states$TT$initial_distribution <- "lognormal"
+  lik$states$TT$link <- lik$states$TT$initial_link <- "log"
   code <- render(dep_model(), odebox_ode_rk45(), lik)
   # TT is the third state in the model
   expect_true(any(grepl("y_rep[i_time, 3] = lognormal_rng(log(z[i_time, 3]), sigma[3]);", code, fixed = TRUE)))

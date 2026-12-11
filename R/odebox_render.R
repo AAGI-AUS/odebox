@@ -60,7 +60,7 @@ odebox_render_stan <- function(model, solver = NULL, data_block = NULL,
     data_block,
     "",
     odebox_parameters_block(model$parms, n_state, odebox_init_constraints(model, likelihood),
-                            odebox_init_fixed(model, likelihood)),
+                            odebox_init_fixed(model)),
     "",
     odebox_render_transformed_parameters(model, solver, include_predictions, likelihood),
     "",
@@ -175,7 +175,7 @@ odebox_solver_call <- function(model, solver, times) {
 #' @noRd
 odebox_render_transformed_parameters <- function(model, solver, include_predictions = "fitted",
                                                  likelihood = NULL) {
-  init_lines <- if (is.null(likelihood)) character(0) else odebox_init_assembly(model, likelihood)
+  init_lines <- odebox_init_assembly(model)
   n_state <- length(model$state)
   n_parms <- length(model$parms)
 
@@ -267,8 +267,8 @@ odebox_render_generated_quantities <- function(n_state, likelihood = NULL,
   for (k in seq_len(n_state)) {
     spec <- likelihood$states[[state_names[k]]]
     sigma <- paste0("sigma[", k, "]")
-    init_rng <- odebox_rng_call(paste0("z_init[", k, "]"), spec$init_distribution,
-                                spec$init_link, sigma)
+    init_rng <- odebox_rng_call(paste0("z_init[", k, "]"), spec$initial_distribution,
+                                spec$initial_link, sigma)
     rng <- odebox_rng_call(state_at(k), spec$distribution, spec$link, sigma)
 
     gq_lines <- c(
@@ -320,8 +320,8 @@ odebox_render_predict <- function(model, solver, likelihood) {
       gq,
       "",
       paste0("  // ", state_names[k]),
-      paste0("  y0_pred[", k, "] = ", odebox_rng_call(paste0("z_init[", k, "]"), spec$init_distribution,
-                                                       spec$init_link, sigma), ";"),
+      paste0("  y0_pred[", k, "] = ", odebox_rng_call(paste0("z_init[", k, "]"), spec$initial_distribution,
+                                                       spec$initial_link, sigma), ";"),
       "  for (i_time in 1:N_pred) {",
       paste0("    y_pred[i_time, ", k, "] = ", odebox_rng_call(paste0("z_pred[i_time, ", k, "]"),
                                                               spec$distribution, spec$link, sigma), ";"),
@@ -341,10 +341,10 @@ odebox_render_predict <- function(model, solver, likelihood) {
     "}",
     "",
     odebox_parameters_block(model$parms, n_state, odebox_init_constraints(model, likelihood),
-                            odebox_init_fixed(model, likelihood)),
+                            odebox_init_fixed(model)),
     "",
-    if (any(odebox_init_fixed(model, likelihood))) {
-      c("transformed parameters {", odebox_init_assembly(model, likelihood), "}", "")
+    if (any(odebox_init_fixed(model))) {
+      c("transformed parameters {", odebox_init_assembly(model), "}", "")
     },
     gq,
     "}"

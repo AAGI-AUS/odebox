@@ -30,10 +30,8 @@ test_that("generated code passes the Stan syntax check for every solver and mode
 test_that("gamma and transformed-normal likelihoods pass the syntax check", {
   skip_if_no_cmdstan()
   lik <- odebox_create_likelihood(list(
-    u = list(distribution = "gamma", link = "identity", error_prior = "normal(0, 0.5)",
-             init = "normal(30, 10)"),
-    v = list(distribution = "normal", link = "log", error_prior = "normal(0, 1)",
-             init = "normal(5, 2)")
+    u = list(distribution = "gamma", link = "identity", error_prior = "normal(0, 0.5)"),
+    v = list(distribution = "normal", link = "log", error_prior = "normal(0, 1)")
   ))
   for (mode in c("fitted", "full")) {
     expect_valid_stan(odebox_render_stan(lv_model(), odebox_ode_rk45(), likelihood = lik,
@@ -45,8 +43,7 @@ test_that("gamma and transformed-normal likelihoods pass the syntax check", {
 stan_solve <- function(model, solver, stan_data, params, z_init) {
   state_names <- vapply(model$state, function(s) s$name, character(1))
   lik <- odebox_create_likelihood(stats::setNames(
-    rep(list(list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)",
-                  init = "normal(0, 10)")),
+    rep(list(list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)")),
         length(state_names)),
     state_names
   ))
@@ -106,7 +103,7 @@ test_that("Euler steps land exactly on output times", {
   # x' = k has the exact Euler solution x0 + k * (t - t0) whatever the step size
   m <- odebox_create_model(
     "constant_rate",
-    state = list(odebox_create_state("x", "x", "-", ~ k)),
+    state = list(odebox_create_state("x", "x", "-", ~ k, initial = "normal(2, 1)")),
     parms = list(odebox_create_parameter("k", "Rate", "1/time", "normal(1, 1)"))
   )
   times <- c(1, 2.5, 2.5, 4.1)
@@ -126,7 +123,8 @@ test_that("helpers written in R give the same trajectories in Stan and deSolve",
   m <- odebox_create_model(
     "canopy",
     state = list(odebox_create_state("B", "Biomass", "g/m2",
-                                     ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation)),
+                                     ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation,
+                                     initial = "normal(20, 10)")),
     parms = list(
       odebox_create_parameter("RUE", "Radiation use efficiency", "g/MJ", "normal(1.4, 0.3)", "<lower=0>"),
       odebox_create_parameter("kappa", "Extinction coefficient", "-", "normal(0.5, 0.1)", "<lower=0>"),

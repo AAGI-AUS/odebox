@@ -22,6 +22,27 @@ test_that("names that clash with the generated ODE function are rejected", {
                   "odebox_parameter")
 })
 
+test_that("initial is a known value or a prior, and its bounds are checked", {
+  known <- odebox_create_state("TT", "Thermal time", "Cd", ~ 15, initial = 0)
+  expect_true(known$initial_fixed)
+  expect_equal(known$initial, 0)
+  est <- odebox_create_state("W", "Weight", "g", ~ r * W, initial = "normal(0.01, 0.01)")
+  expect_false(est$initial_fixed)
+  expect_null(est$initial_constraints)
+
+  expect_error(odebox_create_state("W", "Weight", "g", ~ r * W), "needs `initial`")
+  for (bad in list(c(1, 2), NA_real_, Inf, "", TRUE)) {
+    expect_error(odebox_create_state("W", "Weight", "g", ~ r * W, initial = bad),
+                 "single number")
+  }
+  expect_error(odebox_create_state("TT", "TT", "Cd", ~ 15, initial = 0,
+                                   initial_constraints = "<lower=0>"), "not to a known value")
+  for (bad in list("lower=0", "<lower=a>", "<offset=1>", "<lower=2, upper=1>", c("<lower=0>", ""))) {
+    expect_error(odebox_create_state("W", "W", "g", ~ r * W, initial = "normal(1, 1)",
+                                     initial_constraints = bad), "initial_constraints must be")
+  }
+})
+
 test_that("equations must be one-sided formulas", {
   expect_error(odebox_create_state("x", "x", "-", "k * x"), "one-sided formula")
   expect_error(odebox_create_state("x", "x", "-", y ~ k * x), "one-sided formula")
@@ -39,7 +60,7 @@ test_that("d() references are resolved in dependency order", {
 test_that("function names ending in d are not read as d() references", {
   m <- odebox_create_model(
     "r",
-    state = list(odebox_create_state("x", "x", "-", ~ round(x) - fmod(x, k) - k * x)),
+    state = list(odebox_create_state("x", "x", "-", ~ round(x) - fmod(x, k) - k * x, initial = 1)),
     parms = list(odebox_create_parameter("k", "k", "-", "normal(0, 1)"))
   )
   code <- odebox_render_odefun(m)
@@ -48,18 +69,18 @@ test_that("function names ending in d are not read as d() references", {
 
 test_that("circular and self references are reported", {
   states <- list(
-    odebox_create_state("a", "a", "-", ~ d(b)),
-    odebox_create_state("b", "b", "-", ~ d(a))
+    odebox_create_state("a", "a", "-", ~ d(b), initial = 1),
+    odebox_create_state("b", "b", "-", ~ d(a), initial = 1)
   )
   p <- list(odebox_create_parameter("k", "k", "-", "normal(0, 1)"))
   expect_error(odebox_render_odefun(odebox_create_model("m", states, p)), "Circular dependency")
 
-  self <- list(odebox_create_state("a", "a", "-", ~ k * d(a)))
+  self <- list(odebox_create_state("a", "a", "-", ~ k * d(a), initial = 1))
   expect_error(odebox_render_odefun(odebox_create_model("m", self, p)), "Circular dependency")
 })
 
 test_that("d() of an unknown state is reported", {
-  states <- list(odebox_create_state("a", "a", "-", ~ d(nope)))
+  states <- list(odebox_create_state("a", "a", "-", ~ d(nope), initial = 1))
   p <- list(odebox_create_parameter("k", "k", "-", "normal(0, 1)"))
   expect_error(odebox_render_odefun(odebox_create_model("m", states, p)), "'nope'.*does not exist")
 })
@@ -75,7 +96,7 @@ test_that("uniform priors without matching bounds give a warning", {
 })
 
 test_that("the model checks its components and that every name is distinct", {
-  st <- odebox_create_state("B", "Biomass", "g/m2", ~ r * B)
+  st <- odebox_create_state("B", "Biomass", "g/m2", ~ r * B, initial = "normal(0.1, 0.1)")
   r <- odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)")
 
   m <- odebox_create_model("growth", st, list(r))

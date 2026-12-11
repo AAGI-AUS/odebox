@@ -32,12 +32,15 @@ driven by forcing data.
 
 ## Breaking changes
 
-* Each state's initial value is set by `init` in `odebox_create_likelihood()`,
+* Each state's initial value is set by `initial` in `odebox_create_state()`,
   which is required: a prior string when it is estimated, or a number when it
-  is known (e.g. `init = 0` for thermal time at emergence), in which case it is
-  fixed and not a parameter. The prior used to be called `init_error_prior` and,
-  when omitted, fell back to `error_prior`, the prior on the measurement error.
-  `init_error_prior` and `init_prior` are still accepted, with a warning.
+  is known (e.g. `initial = 0` for thermal time at emergence), in which case it
+  is fixed and not a parameter. Its bounds are set by `initial_constraints`.
+  `odebox_create_likelihood()` now describes the observations only, and rejects
+  unknown fields: `init_error_prior` (which, when omitted, fell back to
+  `error_prior`, the prior on the measurement error) is no longer accepted.
+  Its `init_distribution` and `init_link` are renamed `initial_distribution`
+  and `initial_link`.
 * The gamma likelihood now has mean `z` and coefficient of variation `sigma`,
   matching its random-number generator; it used `log(z)` as its shape. The
   probit link now uses `inv_Phi()` (it used the inverse link). The Poisson
@@ -60,12 +63,12 @@ driven by forcing data.
 ## Bug fixes
 
 * `initial_conditions` is optional, per state: a state left out (or `NA`) was
-  not measured at `t0`, and its initial state is informed by its prior in `init` and
+  not measured at `t0`, and its initial state is informed by its prior in `initial` and
   the later observations only. This allows `t0` to be a time with no
   measurement, such as planting. A value given is an observation of the
   initial state, not the initial state itself.
-* Initial states take bounds from `init_constraints` in
-  `odebox_create_likelihood()`, written like a parameter's constraints:
+* Initial states take bounds from `initial_constraints` in
+  `odebox_create_state()`, written like a parameter's constraints:
   positive by default (between 0 and 1 for logit and probit links), `""` for a
   state that can be negative.
 * The start time was fixed at 0; it is now `t0` (`odebox_fit(t0 = )`), and an

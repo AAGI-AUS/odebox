@@ -255,7 +255,8 @@ thermal_time_state <- odebox_create_state(
   name = "TT",
   definition = "Accumulated thermal time", 
   units = "°C·day",
-  equation = ~ Tavg * ratio_switch(Tavg + 273.15, Tbase + 273.15, 100)
+  equation = ~ Tavg * ratio_switch(Tavg + 273.15, Tbase + 273.15, 100),
+  initial = 0  # known: thermal time is zero at emergence
 )
 
 # Define head count state variable
@@ -263,7 +264,8 @@ head_count_state <- odebox_create_state(
   name = "Count",
   definition = "Head count starting at TTL",
   units = "heads/m²",
-  equation = ~ fmax(0, r * d(TT) * Count * log(maxcount/Count) * ratio_switch(TT, TTL, 100))
+  equation = ~ fmax(0, r * d(TT) * Count * log(maxcount/Count) * ratio_switch(TT, TTL, 100)),
+  initial = "normal(0, 1)"
 )
 
 # Define green area index state variable
@@ -271,7 +273,8 @@ gai_state <- odebox_create_state(
   name = "GAI", 
   definition = "Green area index",
   units = "m²/m²",
-  equation = ~ Alpha * d(TT) * GAI * exp(-K * GAI) * (1 - ratio_switch(TT, TTL, 100)) - GAI * senrate * d(TT) * ratio_switch(TT, TTL, 100)
+  equation = ~ Alpha * d(TT) * GAI * exp(-K * GAI) * (1 - ratio_switch(TT, TTL, 100)) - GAI * senrate * d(TT) * ratio_switch(TT, TTL, 100),
+  initial = "normal(0.01, 0.01)"
 )
 
 # Combine states
@@ -379,20 +382,17 @@ wheat_likelihood <- odebox_create_likelihood(
     TT = list(
       distribution = "normal",
       link = "identity",
-      error_prior = "normal(0, 50)",
-      init = 0  # known: thermal time is zero at emergence
+      error_prior = "normal(0, 50)"
     ),
     Count = list(
       distribution = "normal",
       link = "identity",
-      error_prior = "normal(0, 1)",
-      init = "normal(0, 1)"
+      error_prior = "normal(0, 1)"
     ),
     GAI = list(
       distribution = "normal",
       link = "identity",
-      error_prior = "normal(0, 0.5)",
-      init = "normal(0.01, 0.01)"
+      error_prior = "normal(0, 0.5)"
     )
   )
 )
@@ -401,9 +401,9 @@ wheat_likelihood <- odebox_create_likelihood(
 # Fit the model
 
 The simulation starts at emergence (day 1), so `t0 = 1`. Thermal time is zero
-at emergence by definition, so its initial value is fixed (`init = 0` above)
-rather than estimated. The head count and green area index at emergence are
-estimated, with the priors in `init`, and their values measured at emergence
+at emergence by definition, so its initial value is fixed (`initial = 0` in
+its state) rather than estimated. The head count and green area index at
+emergence are estimated, with the priors given as their `initial`, and their values measured at emergence
 are passed as `initial_conditions`: observations of those starting values.
 
 The head-count rate `r` needs a starting value for the sampler. Stan starts a

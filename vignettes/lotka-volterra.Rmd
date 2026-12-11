@@ -64,7 +64,8 @@ prey_state <- odebox_create_state(
   name = "u",
   definition = "Prey population",
   units = "individuals",
-  equation = ~ (alpha - beta * v) * u
+  equation = ~ (alpha - beta * v) * u,
+  initial = "lognormal(log(10), 1)"  # prior on the initial value
 )
 
 # Predator population state
@@ -72,7 +73,8 @@ predator_state <- odebox_create_state(
   name = "v", 
   definition = "Predator population",
   units = "individuals",
-  equation = ~ (-gamma + delta * u) * v
+  equation = ~ (-gamma + delta * u) * v,
+  initial = "lognormal(log(10), 1)"  # prior on the initial value
 )
 
 # Combine states
@@ -159,14 +161,12 @@ lv_likelihood <- odebox_create_likelihood(
     u = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)",      # Observation error
-      init = "lognormal(log(10), 1)"  # Initial value
+      error_prior = "lognormal(-1, 1)"  # Observation error
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)",      # Observation error
-      init = "lognormal(log(10), 1)"  # Initial value
+      error_prior = "lognormal(-1, 1)"  # Observation error
     )
   )
 )
@@ -299,12 +299,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 33.92374 29.31186 38.95639   22.29737   51.99851
-#> 2    1     u 49.26605 42.42450 57.22247   31.19963   74.28761
-#> 3    2     u 65.79206 55.81883 77.36066   42.30173  101.29156
-#> 4    3     u 65.78018 55.16373 78.08667   41.32779  105.80543
-#> 5    4     u 38.61023 32.26302 45.81042   24.99779   58.67987
-#> 6    5     u 19.31132 16.56744 22.47185   12.44366   29.47041
+#> 1    0     u 33.92374 29.31186 38.95639   21.59154   51.25388
+#> 2    1     u 49.26605 42.42450 57.22247   31.61480   76.99479
+#> 3    2     u 65.79206 55.81883 77.36066   42.99364  102.83216
+#> 4    3     u 65.78018 55.16373 78.08667   41.96000   99.63607
+#> 5    4     u 38.61023 32.26302 45.81042   24.23835   60.74254
+#> 6    5     u 19.31132 16.56744 22.47185   12.53505   29.36378
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))

@@ -213,7 +213,8 @@ biomass_state <- odebox_create_state(
   name = "B",
   definition = "Above-ground wheat biomass",
   units = "g/m²",
-  equation = ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation
+  equation = ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation,
+  initial = "lognormal(log(15), 0.5)"  # prior on biomass on day 1
 )
 ```
 
@@ -285,8 +286,7 @@ wheat_likelihood <- odebox_create_likelihood(
     B = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "normal(0, 0.5)",
-      init = "lognormal(log(15), 0.5)"  # biomass on day 1
+      error_prior = "normal(0, 0.5)"
     )
   )
 )

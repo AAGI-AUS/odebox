@@ -93,13 +93,26 @@ The state is the quantity that the ODE follows over time: here, the leaf weight
 $W$. Its equation is written as a formula, using the names of the parameters
 defined in the next step.
 
+An ODE also needs a starting point: the state at a starting time `t0`, from
+which the solver follows the curve forward. We start at planting, day 0, so the
+curve covers the whole season, including the two weeks before the first sample.
+Nothing was measured at planting, so the leaf weight on that day, `z_init`, is
+estimated like the parameters, and `initial` gives its prior. It must be small
+but positive: a logistic curve that starts at exactly 0 stays at 0. We use a
+normal prior centred on 0.01 g with a standard deviation of 0.01 g. Initial
+states are positive by default (`initial_constraints = "<lower=0>"`, like a
+parameter's constraints), so this prior is cut at zero. When a starting value is
+known exactly, `initial` takes the number instead, e.g. `initial = 0` for
+thermal time at emergence.
+
 
 ``` r
 weight_state <- odebox_create_state(
   name = "W",
   definition = "Leaf weight per plant",
   units = "g",
-  equation = ~ r * W * (1 - W / K)
+  equation = ~ r * W * (1 - W / K),
+  initial = "normal(0.01, 0.01)"
 )
 ```
 
@@ -153,26 +166,13 @@ each measurement is the curve plus an error of the same typical size, whatever
 the weight. This is the assumption behind least squares. `error_prior` is the
 prior on `sigma`.
 
-An ODE also needs a starting point: the state at a starting time `t0`, from
-which the solver follows the curve forward. We start at planting, day 0, so the
-curve covers the whole season, including the two weeks before the first sample.
-Nothing was measured at planting, so the leaf weight on that day, `z_init`, is
-estimated like $r$ and $K$, and `init` gives its prior. It must be small but
-positive: a logistic curve that starts at exactly 0 stays at 0. We use a normal
-prior centred on 0.01 g with a standard deviation of 0.01 g. Initial states are
-positive by default (`init_constraints = "<lower=0>"`, like a parameter's
-constraints), so this prior is cut at zero. When a starting value is known
-exactly, `init` takes the number instead, e.g. `init = 0` for thermal time at
-emergence.
-
 
 ``` r
 soy_likelihood <- odebox_create_likelihood(list(
   W = list(
     distribution = "normal",
     link = "identity",
-    error_prior = "normal(0, 5)",
-    init = "normal(0.01, 0.01)"
+    error_prior = "normal(0, 5)"
   )
 ))
 ```
@@ -242,10 +242,10 @@ after the last one.
 ``` r
 predict(fit, times = c(7, 77, 84, 91))
 #>   Time state        mean       lower       upper pred_lower pred_upper
-#> 1    7     W  0.05561375  0.03186183  0.07972146 -0.9227505    1.00359
-#> 2   77     W 17.74447573 16.96970280 18.48887750 16.5073803   18.96954
-#> 3   84     W 18.55990220 17.58049450 19.51479020 17.1750096   19.92258
-#> 4   91     W 18.94080139 17.83603655 20.02047975 17.4025135   20.37569
+#> 1    7     W  0.05561375  0.03186183  0.07972146 -0.9168402   1.026234
+#> 2   77     W 17.74447573 16.96970280 18.48887750 16.5086856  18.935073
+#> 3   84     W 18.55990220 17.58049450 19.51479020 17.1390861  19.865772
+#> 4   91     W 18.94080139 17.83603655 20.02047975 17.4436592  20.348663
 ```
 
 ## What the data say about the start

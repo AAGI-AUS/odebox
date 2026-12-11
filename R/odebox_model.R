@@ -51,18 +51,52 @@ odebox_check_name <- function(name, what, reserved = odebox_function_reserved) {
 #' @param units Units of the state variable
 #' @param equation One-sided formula for the rate of change, e.g. `~ r * x`.
 #'   Use `d(other_state)` to refer to the rate of change of another state.
+#' @param initial The state at the start time `t0` of [odebox_fit()]. A number
+#'   when it is known, e.g. `initial = 0` for thermal time at emergence: the
+#'   solution then starts exactly there, and it needs no prior. A Stan prior
+#'   string when it is estimated, e.g. `initial = "normal(0.01, 0.01)"`: it is
+#'   then a parameter (`z_init` in summaries) with that prior, informed by the
+#'   later observations and, if given, by a value measured at `t0`.
+#' @param initial_constraints Bounds of an estimated initial state, written like
+#'   a parameter's constraints, e.g. `"<lower=0>"`, or `""` for a state that can
+#'   be negative. By default it is positive, or between 0 and 1 when the
+#'   likelihood uses a logit or probit link for the state. With a lower bound, a
+#'   prior such as `"normal(0.01, 0.01)"` is cut at it.
 #' @export
-odebox_create_state <- function(name, definition, units, equation) {
+odebox_create_state <- function(name, definition, units, equation, initial,
+                                initial_constraints = NULL) {
   odebox_check_name(name, "State")
   if (!inherits(equation, "formula") || length(equation) != 2) {
     stop("equation for state '", name, "' must be a one-sided formula, e.g. ~ r * ", name,
          call. = FALSE)
   }
+  if (missing(initial)) {
+    stop("State '", name, "' needs `initial`, its value at t0: a number when it is known ",
+         "(e.g. initial = 0), or a prior when it is estimated (e.g. initial = ",
+         "\"normal(0.01, 0.01)\").", call. = FALSE)
+  }
+  if (is.numeric(initial) && length(initial) == 1 && is.finite(initial)) {
+    if (!is.null(initial_constraints)) {
+      stop("State '", name, "': initial_constraints apply to an estimated initial state, ",
+           "not to a known value (initial = ", initial, ").", call. = FALSE)
+    }
+    fixed <- TRUE
+  } else if (is.character(initial) && length(initial) == 1 && !is.na(initial) &&
+             nzchar(trimws(initial))) {
+    fixed <- FALSE
+    if (!is.null(initial_constraints)) odebox_parse_init_constraints(initial_constraints, name)
+  } else {
+    stop("State '", name, "': `initial` must be a single number (a known value) or a Stan ",
+         "prior string (an estimated one).", call. = FALSE)
+  }
   structure(list(
     name = name,
     definition = definition,
     units = units,
-    equation = equation
+    equation = equation,
+    initial = initial,
+    initial_fixed = fixed,
+    initial_constraints = initial_constraints
   ), class = "odebox_state")
 }
 
@@ -514,21 +548,21 @@ odebox_parameters_block <- function(parms, n_state, init_constraints = rep("<low
 }
 
 # Which initial states are fixed at a known value, in model state order
-odebox_init_fixed <- function(model, likelihood) {
-  vapply(model$state, function(s) isTRUE(likelihood$states[[s$name]]$init_fixed), logical(1))
+odebox_init_fixed <- function(model) {
+  vapply(model$state, function(s) isTRUE(s$initial_fixed), logical(1))
 }
 
 # When some initial states are fixed, z_init is assembled from the estimated
 # ones (z_init_free) and the known values; otherwise it is a parameter itself
-odebox_init_assembly <- function(model, likelihood, indent = "  ") {
-  fixed <- odebox_init_fixed(model, likelihood)
+odebox_init_assembly <- function(model, indent = "  ") {
+  fixed <- odebox_init_fixed(model)
   if (!any(fixed)) return(character(0))
   n_state <- length(fixed)
   j <- cumsum(!fixed)
   lines <- paste0(indent, "vector[", n_state, "] z_init; // initial states")
   for (k in seq_len(n_state)) {
     value <- if (fixed[k]) {
-      v <- likelihood$states[[model$state[[k]]$name]]$init_value
+      v <- model$state[[k]]$initial
       paste0(as.character(signif(v, 15)), "; // known")
     } else {
       paste0("z_init_free[", j[k], "];")
@@ -593,10 +627,12 @@ generate_state_likelihood_code <- function(likelihood, model) {
     rows <- paste0("y_idx[1:N_y[", k, "], ", k, "]")
     init_lines <- c(
       init_lines,
-      if (!isTRUE(spec$init_fixed)) paste0("  z_init[", k, "] ~ ", spec$init_prior, ";"),
+      if (!model$state[[k]]$initial_fixed) {
+        paste0("  z_init[", k, "] ~ ", model$state[[k]]$initial, ";")
+      },
       paste0("  if (y_init_obs[", k, "]) ",
              odebox_lik_statement(paste0("y_init[", k, "]"), paste0("z_init[", k, "]"),
-                                  spec$init_distribution, spec$init_link, sigma))
+                                  spec$initial_distribution, spec$initial_link, sigma))
     )
     obs_lines <- c(
       obs_lines,
@@ -610,18 +646,22 @@ generate_state_likelihood_code <- function(likelihood, model) {
 }
 
 # Constraints of the initial states, in model state order
-odebox_init_constraints <- function(model, likelihood) {
-  state_names <- vapply(model$state, function(s) s$name, character(1))
-  vapply(state_names, function(nm) {
-    likelihood$states[[nm]]$init_constraints %||% "<lower=0>"
-  }, character(1), USE.NAMES = FALSE)
+# Bounds of each initial state: the state's initial_constraints, or by default
+# positive, and between 0 and 1 when a logit or probit link needs it
+odebox_init_constraints <- function(model, likelihood = NULL) {
+  vapply(model$state, function(s) {
+    if (!is.null(s$initial_constraints)) return(s$initial_constraints)
+    spec <- likelihood$states[[s$name]]
+    unit_interval <- any(c(spec$link, spec$initial_link) %in% c("logit", "probit"))
+    if (unit_interval) "<lower=0, upper=1>" else "<lower=0>"
+  }, character(1))
 }
 
 # Bounds of a constraint string such as "<lower=0, upper=1>": numeric lower and
 # upper, infinite when absent
 odebox_parse_init_constraints <- function(constraints, state_name) {
   bad <- function() {
-    stop("State ", state_name, ": init_constraints must be \"\" or bounds such as ",
+    stop("State ", state_name, ": initial_constraints must be \"\" or bounds such as ",
          "\"<lower=0>\" or \"<lower=0, upper=1>\", with numbers; got '",
          paste(constraints, collapse = "', '"), "'",
          call. = FALSE)

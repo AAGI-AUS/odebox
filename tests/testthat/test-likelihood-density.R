@@ -2,12 +2,14 @@
 # the same density written out in R. Stan's `~` statements drop constants, so
 # compare differences in log density between parameter values.
 
-decay_model <- function() {
+decay_model <- function(initial_a = "normal(5, 2)", constraints_a = NULL, constraints_b = NULL) {
   odebox_create_model(
     "decay",
     state = list(
-      odebox_create_state("a", "Pool a", "-", ~ -k * a),
-      odebox_create_state("b", "Pool b", "-", ~ k * a)
+      odebox_create_state("a", "Pool a", "-", ~ -k * a, initial = initial_a,
+                          initial_constraints = constraints_a),
+      odebox_create_state("b", "Pool b", "-", ~ k * a, initial = "normal(1, 1)",
+                          initial_constraints = constraints_b)
     ),
     parms = list(odebox_create_parameter("k", "Transfer rate", "1/day", "normal(0.5, 0.2)", "<lower=0>"))
   )
@@ -34,16 +36,16 @@ r_log_density <- function(p, d, dens_a, dens_b) {
 rows <- function(d, k) d$y_idx[seq_len(d$N_y[k]), k]
 
 check_density <- function(spec_a, spec_b, dens_a, dens_b, y, init = c(a = 4.6, b = 1.3),
-                          points = NULL) {
+                          points = NULL, model = decay_model()) {
   lik <- odebox_create_likelihood(list(
-    a = c(spec_a, list(error_prior = "normal(0, 1)", init = "normal(5, 2)")),
-    b = c(spec_b, list(error_prior = "normal(0, 1)", init = "normal(1, 1)"))
+    a = c(spec_a, list(error_prior = "normal(0, 1)")),
+    b = c(spec_b, list(error_prior = "normal(0, 1)"))
   ))
   solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
-  code <- odebox_render_stan(decay_model(), solver, likelihood = lik, include_predictions = "none")
+  code <- odebox_render_stan(model, solver, likelihood = lik, include_predictions = "none")
   mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE,
                                  compile_model_methods = TRUE)
-  d <- odebox_prepare_data(decay_model(), y, initial_conditions = init,
+  d <- odebox_prepare_data(model, y, initial_conditions = init,
                            solver = solver, verbose = FALSE)
 
   points <- points %||% list(
@@ -134,15 +136,16 @@ test_that("a state not measured at t0 has no observation term for its initial st
 test_that("an unbounded initial state can be negative, next to a bounded one", {
   skip_on_cran()
   skip_if_no_cmdstan()
-  # a starts below zero (allowed with init_constraints = ""); b is bounded
+  # a starts below zero (allowed with initial_constraints = ""); b is bounded
   # within (0, 10). Priors truncated at fixed bounds differ from R's densities
   # by a constant, so differences in log density still match.
   check_density(
-    list(distribution = "normal", link = "identity", init_constraints = ""),
-    list(distribution = "normal", link = "identity", init_constraints = "<lower=0, upper=10>"),
+    list(distribution = "normal", link = "identity"),
+    list(distribution = "normal", link = "identity"),
     function(y, z, s) stats::dnorm(y, z, s, log = TRUE),
     function(y, z, s) stats::dnorm(y, z, s, log = TRUE),
     transform(obs, a = -obs$a), init = c(a = -4.6, b = 1.3),
+    model = decay_model(constraints_a = "", constraints_b = "<lower=0, upper=10>"),
     points = list(
       list(k = 0.4, z_init = c(-5, 1), sigma = c(0.2, 0.3)),
       list(k = 0.7, z_init = c(-4.2, 1.5), sigma = c(0.5, 0.1)),
@@ -156,15 +159,15 @@ test_that("a fixed initial state has no prior and is not a parameter", {
   skip_if_no_cmdstan()
   # a starts at exactly 4.6; b is estimated with prior normal(1, 1)
   lik <- odebox_create_likelihood(list(
-    a = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)", init = 4.6),
-    b = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)",
-             init = "normal(1, 1)")
+    a = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)"),
+    b = list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)")
   ))
+  model <- decay_model(initial_a = 4.6)
   solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
-  code <- odebox_render_stan(decay_model(), solver, likelihood = lik, include_predictions = "none")
+  code <- odebox_render_stan(model, solver, likelihood = lik, include_predictions = "none")
   mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE,
                                  compile_model_methods = TRUE)
-  d <- odebox_prepare_data(decay_model(), obs, solver = solver, verbose = FALSE)
+  d <- odebox_prepare_data(model, obs, solver = solver, verbose = FALSE)
 
   points <- list(
     list(k = 0.4, z_init_free = array(1), sigma = c(0.2, 0.3)),

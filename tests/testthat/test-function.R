@@ -83,7 +83,8 @@ test_that("untranslatable R code gives an error that says what to do", {
 test_that("helpers are named by the list and ordered so callees come first", {
   m <- odebox_create_model(
     "growth",
-    state = list(odebox_create_state("B", "Biomass", "g/m2", ~ r * lai(B, t, t_sen))),
+    state = list(odebox_create_state("B", "Biomass", "g/m2", ~ r * lai(B, t, t_sen),
+                                     initial = "normal(1, 1)")),
     parms = list(odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)", "<lower=0>"),
                  odebox_create_parameter("t_sen", "Senescence", "day", "normal(60, 5)", "<lower=0>")),
     functions = list(
@@ -129,7 +130,7 @@ test_that("deSolve uses helpers written in R as they are, and needs R versions o
   skip_if_not_installed("deSolve")
   m <- odebox_create_model(
     "decay",
-    state = list(odebox_create_state("x", "x", "-", ~ -k * x * boost(x))),
+    state = list(odebox_create_state("x", "x", "-", ~ -k * x * boost(x), initial = 2)),
     parms = list(odebox_create_parameter("k", "Rate", "1/time", "normal(1, 1)")),
     functions = list(boost = function(x) 1 + inv_logit(x) * half(x), half = function(x) 0.5)
   )
@@ -139,7 +140,7 @@ test_that("deSolve uses helpers written in R as they are, and needs R versions o
 
   m2 <- odebox_create_model(
     "decay",
-    state = list(odebox_create_state("x", "x", "-", ~ -k * x * half(x))),
+    state = list(odebox_create_state("x", "x", "-", ~ -k * x * half(x), initial = 2)),
     parms = list(odebox_create_parameter("k", "Rate", "1/time", "normal(1, 1)")),
     functions = list(odebox_create_function(signature = "real half(real x)", body = "return 0.5;"))
   )

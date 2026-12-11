@@ -4,7 +4,14 @@
 \alias{odebox_create_state}
 \title{Create an odebox ODE state variable}
 \usage{
-odebox_create_state(name, definition, units, equation)
+odebox_create_state(
+  name,
+  definition,
+  units,
+  equation,
+  initial,
+  initial_constraints = NULL
+)
 }
 \arguments{
 \item{name}{Name of the state variable (a valid Stan identifier)}
@@ -15,6 +22,19 @@ odebox_create_state(name, definition, units, equation)
 
 \item{equation}{One-sided formula for the rate of change, e.g. \code{~ r * x}.
 Use \code{d(other_state)} to refer to the rate of change of another state.}
+
+\item{initial}{The state at the start time \code{t0} of \code{\link[=odebox_fit]{odebox_fit()}}. A number
+when it is known, e.g. \code{initial = 0} for thermal time at emergence: the
+solution then starts exactly there, and it needs no prior. A Stan prior
+string when it is estimated, e.g. \code{initial = "normal(0.01, 0.01)"}: it is
+then a parameter (\code{z_init} in summaries) with that prior, informed by the
+later observations and, if given, by a value measured at \code{t0}.}
+
+\item{initial_constraints}{Bounds of an estimated initial state, written like
+a parameter's constraints, e.g. \code{"<lower=0>"}, or \code{""} for a state that can
+be negative. By default it is positive, or between 0 and 1 when the
+likelihood uses a logit or probit link for the state. With a lower bound, a
+prior such as \code{"normal(0.01, 0.01)"} is cut at it.}
 }
 \description{
 Create an odebox ODE state variable

@@ -75,7 +75,8 @@ prey_state <- odebox_create_state(
   name = "u",
   definition = "Prey population",
   units = "individuals",
-  equation = ~ (alpha - beta * v) * u
+  equation = ~ (alpha - beta * v) * u,
+  initial = "lognormal(log(10), 1)"  # prior on the initial value
 )
 
 # Predator population state
@@ -83,7 +84,8 @@ predator_state <- odebox_create_state(
   name = "v", 
   definition = "Predator population",
   units = "individuals",
-  equation = ~ (-gamma + delta * u) * v
+  equation = ~ (-gamma + delta * u) * v,
+  initial = "lognormal(log(10), 1)"  # prior on the initial value
 )
 
 # Combine states
@@ -166,14 +168,12 @@ lv_likelihood <- odebox_create_likelihood(
     u = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)",      # Observation error
-      init = "lognormal(log(10), 1)"  # Initial value
+      error_prior = "lognormal(-1, 1)"  # Observation error
     ),
     v = list(
       distribution = "lognormal",
       link = "log",
-      error_prior = "lognormal(-1, 1)",      # Observation error
-      init = "lognormal(log(10), 1)"  # Initial value
+      error_prior = "lognormal(-1, 1)"  # Observation error
     )
   )
 )
