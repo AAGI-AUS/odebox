@@ -152,7 +152,7 @@ test_that("the model checks its components and that every name is distinct", {
                "'B' \\(a state, a parameter\\)")
   expect_error(odebox_create_model("m", list(st), list(r), forcing = list(odebox_create_forcing("r"))),
                "'r' \\(a parameter, a forcing variable\\)")
-  expect_error(odebox_create_model("m", list(st), list(r), functions = list(r = function(x) x)),
+  expect_error(odebox_create_model("m", list(st), list(r), functions = list(odebox_create_function("r", "r", "-", "x", ~ x))),
                "'r' \\(a parameter, a helper function\\)")
 })
 

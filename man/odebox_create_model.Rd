@@ -18,11 +18,8 @@ the order of the state vector}
 \item{forcing}{Optional list of forcing variables (from
 \code{\link[=odebox_create_forcing]{odebox_create_forcing()}})}
 
-\item{functions}{Optional named list of helper functions that rate
-equations can call: R functions, translated to Stan, or objects from
-\code{\link[=odebox_create_function]{odebox_create_function()}}. The list names are the function names, e.g.
-\code{list(lai = function(B, sla) sla * B)}. See \code{\link[=odebox_create_function]{odebox_create_function()}}
-for what R code can be translated.}
+\item{functions}{Optional list of helper functions that rate equations can
+call (from \code{\link[=odebox_create_function]{odebox_create_function()}}).}
 }
 \description{
 Every name in the model (the model's own, states, parameters, forcing

@@ -4,13 +4,7 @@
 \alias{odebox_render_desolve}
 \title{Render deSolve-compatible function from ODEBox model}
 \usage{
-odebox_render_desolve(
-  model,
-  name = NULL,
-  forcing_data = NULL,
-  time = "time",
-  functions = list()
-)
+odebox_render_desolve(model, name = NULL, forcing_data = NULL, time = "time")
 }
 \arguments{
 \item{model}{Model object from odebox_create_model}
@@ -23,14 +17,14 @@ Values are interpolated linearly and held constant outside the data range,
 as in the Stan code.}
 
 \item{time}{Name of the time column in \code{forcing_data}}
-
-\item{functions}{Named list of R versions of helper functions written in
-Stan (with \code{signature} and \code{body} in \code{\link[=odebox_create_function]{odebox_create_function()}}). Helpers
-written in R are used as they are and need no entry here; an entry with
-the same name replaces them.}
 }
 \description{
 Returns a function \code{f(t, y, parms)} for \code{\link[deSolve:ode]{deSolve::ode()}}. Rate equations
 may use \code{d(state)} references and common Stan functions (\code{fmax}, \code{fmin},
 \code{square}, \code{inv_logit}, \code{step}, ...), which are mapped to R equivalents.
+}
+\details{
+Helper functions run in R from their \code{equation}
+(\code{\link[=odebox_create_function]{odebox_create_function()}}), so a helper whose body is written in Stan
+needs an \code{equation} too.
 }

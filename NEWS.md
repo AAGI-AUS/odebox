@@ -20,13 +20,16 @@ driven by forcing data.
   plausible values).
 * Compiled Stan programs are cached (`getOption("odebox.stan_dir")`), and
   solver settings are passed as data, so changing them does not recompile.
-* Helper functions for rate equations are written as ordinary R functions and
-  passed to `odebox_create_model()` in a named list,
-  `functions = list(lai = function(B, sla) sla * B)`. odebox translates them to
-  Stan (arithmetic, Stan's mathematical functions, local variables and
-  `if`/`else`), orders them so that each is defined before the helpers that
-  call it, and uses them unchanged in the deSolve export.
-  `odebox_function_stan()` shows the generated Stan code.
+* Helper functions for rate equations are declared like states and
+  parameters, with `odebox_create_function(name, definition, units,
+  arguments, equation)`, e.g. `equation = ~ 0.008 * B * green(t, t_sen)`, and
+  passed to `odebox_create_model()` in a list, `functions = list(lai_function)`.
+  odebox translates the equation to Stan (arithmetic, Stan's mathematical
+  functions, local variables within `~ { }` and `if`/`else`), orders the
+  helpers so that each is defined before the helpers that call it, and uses
+  the same equation in the deSolve export. Printing a helper shows its Stan
+  code. `stan` gives the body in Stan instead, for code the translation does
+  not cover.
 * Bounds of a parameter or an estimated initial state follow from its prior
   when left out: `<lower=0>` for priors defined only for positive values
   (lognormal, gamma, exponential, Weibull, ...), `<lower=0, upper=1>` for
@@ -73,12 +76,13 @@ driven by forcing data.
   matching its random-number generator; it used `log(z)` as its shape. The
   probit link now uses `inv_Phi()` (it used the inverse link). The Poisson
   likelihood is removed until observations can be integers.
-* `odebox_create_function()` no longer takes `name`: a helper's name is its
-  name in the `functions` list, or is read from its Stan `signature`. Its first
-  argument is now an R function to translate; helpers written in Stan keep
-  `signature` and `body`, and `definition` is now written as a comment in the
-  Stan code. `odebox_render_desolve()` needs `functions` only for helpers
-  written in Stan.
+* `odebox_create_function()` takes `name`, `definition`, `units`,
+  `arguments` and `equation` (a one-sided formula); `signature` and `body`
+  are replaced by `stan`, a body in Stan. Helpers must be declared with it:
+  `functions` in `odebox_create_model()` no longer accepts R functions. The
+  `definition` is written as a comment in the Stan code.
+  `odebox_render_desolve()` loses `functions`: helpers run in R from their
+  `equation`.
 * `odebox_render_stan()` takes the model, solver and likelihood only, and
   returns the program that `odebox_fit()` samples. It loses `data_block` and
   `include_predictions`: the program has no generated quantities, as

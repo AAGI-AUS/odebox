@@ -17,7 +17,7 @@ things to the earlier vignettes:
 * forcing data: a time series, here solar radiation, that the rate equation
   reads at each time step but that the model does not predict. Once fitted, the
   model predicts growth under other weather without refitting;
-* helper functions written in R, which keep the rate equation readable.
+* helper functions, which keep the rate equation readable.
 
 The example is a simulated wheat season in southern Australia, with weekly
 measurements of above-ground biomass.
@@ -146,35 +146,59 @@ radiation_forcing <- odebox_create_forcing(
 ## Define helper functions
 
 The green fraction, the green leaf area index and the light interception are
-written as helper functions: ordinary R functions of single numbers. Helpers can
-call each other, so the state equation below reads like the model.
+written as helper functions. Each is declared like a state or a parameter: a
+name, a definition, the units of the value it returns, its arguments, and an
+equation that gives the value from the arguments. Helpers can call each other,
+so the state equation below reads like the model.
 
-The helpers use `t`, the time of the ODE (here, days after sowing). `t` can be
-used in any equation or helper function, like a parameter or a forcing. LAR is
-fixed at 0.008 m²/g in `lai()` (see the model description).
+A helper sees only its arguments: parameters such as `t_sen`, states and the
+time `t` (here, days after sowing) are passed in from the rate equation. LAR is
+fixed at 0.008 m²/g in `lai` (see the model description).
 
 
 ``` r
-green <- function(t, t_sen) inv_logit(-(t - t_sen) / 7)
-lai <- function(B, t, t_sen) 0.008 * B * green(t, t_sen)
-f_int <- function(LAI, kappa) 1 - exp(-kappa * LAI)
+green_function <- odebox_create_function(
+  name = "green",
+  definition = "Green fraction of the canopy",
+  units = "-",
+  arguments = c("t", "t_sen"),
+  equation = ~ inv_logit(-(t - t_sen) / 7)
+)
+
+lai_function <- odebox_create_function(
+  name = "lai",
+  definition = "Green leaf area index",
+  units = "m²/m²",
+  arguments = c("B", "t", "t_sen"),
+  equation = ~ 0.008 * B * green(t, t_sen)
+)
+
+f_int_function <- odebox_create_function(
+  name = "f_int",
+  definition = "Fraction of radiation intercepted by the canopy",
+  units = "-",
+  arguments = c("LAI", "kappa"),
+  equation = ~ 1 - exp(-kappa * LAI)
+)
 ```
 
 `inv_logit()` is Stan's name for the logistic function $1 / (1 + e^{-x})$
-(`plogis()` in R), so `green()` is the $g(t)$ of the model description. Helpers
-and rate equations can use Stan's function names; odebox supplies R versions of
-them when the model runs in deSolve. A helper sees only its arguments, so
-parameters such as `t_sen` are passed in from the equation.
+(`plogis()` in R), so `green` is the $g(t)$ of the model description.
+Equations can use Stan's function names; odebox supplies R versions of them
+when the model runs in deSolve.
 
-odebox translates each helper to Stan when the model is built.
-`odebox_function_stan()` shows the result:
+odebox translates each equation to Stan. Printing a helper shows the result:
 
 
 ``` r
-cat(odebox_function_stan(lai), sep = "\n")
-real lai(real B, real t, real t_sen) {
-  return 0.008 * B * green(t, t_sen);
-}
+lai_function
+#> Helper function 'lai': Green leaf area index (m²/m²)
+#> Equation: lai(B, t, t_sen) = 0.008 * B * green(t, t_sen)
+#> Stan code:
+#> // Green leaf area index
+#> real lai(real B, real t, real t_sen) {
+#>   return 0.008 * B * green(t, t_sen);
+#> }
 ```
 
 ## Define the state variable
@@ -224,8 +248,8 @@ t_sen_param <- odebox_create_parameter(
 
 ## Assemble the model with forcing
 
-The helper functions are passed to the model with `functions`, a named list:
-the names are the function names used in the equations.
+The helper functions are passed to the model in a list, like the states and
+parameters.
 
 
 ``` r
@@ -234,7 +258,7 @@ wheat_model <- odebox_create_model(
   states = list(biomass_state),
   parameters = list(RUE_param, k_param, t_sen_param),
   forcing = list(radiation_forcing),
-  functions = list(green = green, lai = lai, f_int = f_int)
+  functions = list(green_function, lai_function, f_int_function)
 )
 ```
 
@@ -394,8 +418,8 @@ This vignette:
 
 1. declared a forcing variable (`odebox_create_forcing()`) and passed its daily
    values to `odebox_fit()` as `forcing_data`;
-2. wrote helper functions in R and passed them to the model with `functions`;
-   `odebox_function_stan()` shows their Stan translation;
+2. declared helper functions (`odebox_create_function()`) and passed them to
+   the model with `functions`; printing a helper shows its Stan translation;
 3. used the ODE time `t` in an equation, for canopy senescence;
 4. predicted growth under other weather with `predict(newforcing = )`, without
    refitting.

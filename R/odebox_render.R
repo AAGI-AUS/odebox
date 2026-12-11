@@ -274,13 +274,11 @@ odebox_stan_r_functions <- list(
 #'   Values are interpolated linearly and held constant outside the data range,
 #'   as in the Stan code.
 #' @param time Name of the time column in `forcing_data`
-#' @param functions Named list of R versions of helper functions written in
-#'   Stan (with `signature` and `body` in [odebox_create_function()]). Helpers
-#'   written in R are used as they are and need no entry here; an entry with
-#'   the same name replaces them.
+#' @details Helper functions run in R from their `equation`
+#'   ([odebox_create_function()]), so a helper whose body is written in Stan
+#'   needs an `equation` too.
 #' @export
-odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, time = "time",
-                                  functions = list()) {
+odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, time = "time") {
   if (is.null(name)) {
     name <- paste0(model$name, "_dydt")
   }
@@ -290,10 +288,9 @@ odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, time 
 
   helpers <- model$functions %||% list()
   stan_only <- names(helpers)[vapply(helpers, function(f) is.null(f$fun), logical(1))]
-  missing_functions <- setdiff(stan_only, names(functions))
-  if (length(missing_functions) > 0) {
-    stop("Provide R versions of the helper functions written in Stan through `functions`: ",
-         paste(missing_functions, collapse = ", "), call. = FALSE)
+  if (length(stan_only) > 0) {
+    stop("Helper functions written only in Stan need an `equation` in R for deSolve: ",
+         paste(stan_only, collapse = ", "), call. = FALSE)
   }
 
   env <- new.env(parent = asNamespace("stats"))
@@ -301,13 +298,10 @@ odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, time 
   # Helpers written in R run as they are, and see the Stan function names
   # and each other, as in the Stan program
   for (f in helpers) {
-    if (!is.null(f$fun)) {
-      fun <- f$fun
-      environment(fun) <- env
-      assign(f$name, fun, envir = env)
-    }
+    fun <- f$fun
+    environment(fun) <- env
+    assign(f$name, fun, envir = env)
   }
-  list2env(functions, envir = env)
 
   forcing_lines <- character(0)
   if (odebox_has_forcing(model)) {

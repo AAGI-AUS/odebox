@@ -197,11 +197,8 @@ odebox_resolve_bounds <- function(constraints, prior, what) {
 #' @param parameters List of parameters (from [odebox_create_parameter()])
 #' @param forcing Optional list of forcing variables (from
 #'   [odebox_create_forcing()])
-#' @param functions Optional named list of helper functions that rate
-#'   equations can call: R functions, translated to Stan, or objects from
-#'   [odebox_create_function()]. The list names are the function names, e.g.
-#'   `list(lai = function(B, sla) sla * B)`. See [odebox_create_function()]
-#'   for what R code can be translated.
+#' @param functions Optional list of helper functions that rate equations can
+#'   call (from [odebox_create_function()]).
 #' @export
 odebox_create_model <- function(name, states, parameters, forcing = NULL, functions = NULL) {
   odebox_check_name(name, "Model", reserved = union(odebox_function_reserved, odebox_program_reserved))

@@ -127,12 +127,14 @@ test_that("helpers written in R give the same trajectories in Stan and deSolve",
     ),
     forcing = list(odebox_create_forcing("radiation", "Solar radiation", "MJ/m2/day")),
     functions = list(
-      f_int = function(LAI, kappa) if (LAI > 0) 1 - exp(-kappa * LAI) else 0,
-      lai = function(B, t, t_sen) {
+      odebox_create_function("f_int", "Light interception", "-", c("LAI", "kappa"),
+                             ~ if (LAI > 0) 1 - exp(-kappa * LAI) else 0),
+      odebox_create_function("lai", "Green leaf area index", "m2/m2", c("B", "t", "t_sen"), ~ {
         sla <- 0.008
         sla * B * green(t, t_sen)
-      },
-      green = function(t, t_sen) inv_logit(-(t - t_sen) / 7)
+      }),
+      odebox_create_function("green", "Green fraction", "-", c("t", "t_sen"),
+                             ~ inv_logit(-(t - t_sen) / 7))
     )
   )
   expect_valid_stan(odebox_render_stan(m, odebox_ode_rk45(), rue_likelihood()))

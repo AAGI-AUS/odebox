@@ -2,33 +2,44 @@
 % Please edit documentation in R/odebox_function.R
 \name{odebox_create_function}
 \alias{odebox_create_function}
-\title{Helper functions for rate equations}
+\title{Create a helper function for rate equations}
 \usage{
 odebox_create_function(
-  fun = NULL,
-  definition = NULL,
+  name,
+  definition,
+  units,
+  arguments,
+  equation = NULL,
   types = NULL,
   returns = "real",
-  signature = NULL,
-  body = NULL
+  stan = NULL
 )
 }
 \arguments{
-\item{fun}{An R function of scalar arguments. Not used with \code{signature}.}
+\item{name}{Name of the function, used to call it in rate equations.}
 
-\item{definition}{Optional description, written as a comment above the
-function in the Stan code.}
+\item{definition}{Description, written as a comment above the function in
+the Stan code.}
+
+\item{units}{Units of the returned value.}
+
+\item{arguments}{Names of the arguments, in the order the function is
+called with, e.g. \code{c("B", "t", "t_sen")}.}
+
+\item{equation}{One-sided formula giving the returned value from the
+arguments, e.g. \code{~ 0.008 * B * green(t, t_sen)}. Use braces for local
+variables: \code{~ { sla <- 0.008; sla * B }}.}
 
 \item{types}{Optional named character vector of Stan types for some
 arguments, e.g. \code{c(n = "int")}. Arguments not named are \code{real}.}
 
 \item{returns}{Stan type of the returned value.}
 
-\item{signature, body}{A function written directly in Stan: the header, e.g.
-\code{"real lai(real B, real sla)"}, and a character vector of body lines,
-including \code{return}. Use these for anything the translation does not
-cover. The function name is read from \code{signature}. Helpers written in Stan
-need an R version for \code{\link[=odebox_render_desolve]{odebox_render_desolve()}}.}
+\item{stan}{Optional body of the function written directly in Stan, as a
+character vector of lines including \code{return}, for anything the
+translation does not cover. It replaces the translation of \code{equation} in
+the Stan program; \code{equation} is then used only for the deSolve export, and
+can be left out if the model is not exported.}
 }
 \value{
 An \code{odebox_function} object, for the \code{functions} list of
@@ -37,58 +48,67 @@ An \code{odebox_function} object, for the \code{functions} list of
 \description{
 Helper functions keep rate equations short: a canopy's leaf area, a
 temperature response or a smooth switch can be written once and called from
-any equation. Write them as ordinary R functions and pass them to
-\code{\link[=odebox_create_model]{odebox_create_model()}} in a named list,
-\code{functions = list(lai = function(B, sla) sla * B)}: the list names become
-the Stan function names. \code{odebox_create_function()} is only needed to add a
-description, to declare arguments that are not real numbers, or to write the
-function directly in Stan.
+any rate equation or other helper. They are declared like states and
+parameters, and passed to \code{\link[=odebox_create_model]{odebox_create_model()}} in a list,
+\code{functions = list(lai_function, green_function)}.
 }
-\section{Writing helpers in R}{
+\section{Writing the equation}{
 
-odebox translates a small, scalar subset of R to Stan, the same subset that
-rate equations use:
+\code{equation} is a one-sided formula in R, translated to Stan. odebox
+translates a small subset of R, the same subset that rate equations use:
 \itemize{
 \item arithmetic (\verb{+ - * / ^}, \code{\%\%}), comparisons and logical operators
 (\code{&} and \code{&&} both become Stan's \code{&&});
 \item calls to Stan's mathematical functions, most of which share R's names
 (\code{exp}, \code{log}, \code{sqrt}, \code{abs}, \code{inv_logit}, \code{fmax}, ...), and to other
 helpers. \code{ceiling()} and \code{gamma()} become Stan's \code{ceil()} and \code{tgamma()};
-\item local variables assigned with \verb{<-} or \code{=} before the final expression;
+\item within braces, \code{~ { ... }}, local variables assigned with \verb{<-} or \code{=}
+before the final expression;
 \item \code{if (cond) a else b}, as the final expression or inside one.
 }
 
-The value of the last expression is returned, as in R, and an explicit
-\code{return()} is also accepted. A helper sees only its arguments: parameters,
-states and forcing variables must be passed in as arguments. Vectorised R
-functions (\code{ifelse()}, \code{pmax()}, \code{sum()}, ...), indexing and loops are not
-translated; use their scalar Stan equivalents (\code{if}/\verb{else}, \code{fmax()}), or
-write the function in Stan with \code{signature} and \code{body}.
+The value of the last expression is returned. A helper sees only its
+arguments: parameters, states, forcing variables and the time \code{t} must be
+passed in as arguments. Vectorised R functions (\code{ifelse()}, \code{pmax()},
+\code{sum()}, ...), indexing and loops are not translated; use their Stan
+equivalents for single numbers (\code{if}/\verb{else}, \code{fmax()}), or write the body in
+Stan with \code{stan}.
 
-Whole numbers are written as real literals (\code{1} becomes \code{1.0}), so \code{1 / 2}
+Whole numbers are written as real numbers (\code{1} becomes \code{1.0}), so \code{1 / 2}
 is 0.5 in Stan as in R.
 
-The same R function is used, unchanged, when the model is exported to
-deSolve with \code{\link[=odebox_render_desolve]{odebox_render_desolve()}}, so the two always agree. Stan
-functions without an R equivalent of the same name are provided for the
-export (see \code{\link[=odebox_render_desolve]{odebox_render_desolve()}}).
+The same equation is used in R when the model is exported to deSolve with
+\code{\link[=odebox_render_desolve]{odebox_render_desolve()}}, so the two always agree. Stan functions without
+an R equivalent of the same name are provided for the export (see
+\code{\link[=odebox_render_desolve]{odebox_render_desolve()}}).
+
+Printing the helper shows its Stan code.
 }
 
 \examples{
-green <- function(t, t_sen) inv_logit(-(t - t_sen) / 7)
-lai <- function(B, t, t_sen) {
-  sla <- 0.008
-  sla * B * green(t, t_sen)
-}
-cat(odebox_function_stan(lai), sep = "\n")
+green_function <- odebox_create_function(
+  name = "green",
+  definition = "Green fraction of the canopy",
+  units = "-",
+  arguments = c("t", "t_sen"),
+  equation = ~ inv_logit(-(t - t_sen) / 7)
+)
+lai_function <- odebox_create_function(
+  name = "lai",
+  definition = "Green leaf area index",
+  units = "m2/m2",
+  arguments = c("B", "t", "t_sen"),
+  equation = ~ {
+    lar <- 0.008
+    lar * B * green(t, t_sen)
+  }
+)
+lai_function
 
-# A description, and a function written in Stan
-f_int <- odebox_create_function(function(LAI, kappa) 1 - exp(-kappa * LAI),
-                                definition = "Fraction of light intercepted")
-cat(odebox_function_stan(f_int, name = "f_int"), sep = "\n")
-step_up <- odebox_create_function(signature = "real step_up(real x)",
-                                  body = "return x > 0 ? 1.0 : 0.0;")
-}
-\seealso{
-\code{\link[=odebox_function_stan]{odebox_function_stan()}} to see the generated Stan code.
+# A body written in Stan, with the same function in R for deSolve
+step_function <- odebox_create_function(
+  name = "step_up", definition = "1 above zero, 0 otherwise", units = "-",
+  arguments = "x", equation = ~ if (x > 0) 1 else 0,
+  stan = "return x > 0 ? 1.0 : 0.0;"
+)
 }
