@@ -15,7 +15,12 @@ odebox_create_parameter(name, definition, units, prior, constraints = "")
 
 \item{prior}{Stan prior string (e.g., "normal(0,1)")}
 
-\item{constraints}{Stan constraints (e.g., "<lower=0>")}
+\item{constraints}{Stan constraints (e.g., "<lower=0>"). When left out
+(\code{""}), they follow from the prior: \code{"<lower=0>"} for a prior defined only
+for positive values (lognormal, gamma, exponential, Weibull, ...),
+\code{"<lower=0, upper=1>"} for a beta prior, \code{"<lower=a, upper=b>"} for
+\code{uniform(a, b)}, and none otherwise (e.g. a normal prior). Constraints you
+give are kept, and must stay within the values the prior allows.}
 }
 \description{
 Create an odebox ODE parameter with prior

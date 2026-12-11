@@ -87,67 +87,31 @@ library(odebox)
 source("_theme.R")
 ```
 
-# Simulate synthetic data
+# The data
 
-The season runs for 150 days from sowing in mid-May. Daily solar radiation is
-lowest in winter and rises through spring, with day-to-day noise from cloud.
-Biomass is simulated from the model with known parameter values, starting from
-15 g/m² on day 1, and measured weekly with an error of about 8%.
+The data are a simulated wheat season of 150 days, sown in mid-May, and come
+with odebox. `wheat_radiation` has the daily solar radiation, the forcing:
 
-```{r generate-data}
-set.seed(42)
-
-days_full <- 1:150
-N_full <- length(days_full)
-obs_days <- seq(7, 150, by = 7)
-N_obs <- length(obs_days)
-
-# Daily solar radiation (MJ/m²/day): about 10 in winter, 20 in spring
-doy <- 134 + days_full
-seasonal <- 17.5 - 8.5 * cos(2 * pi * (doy - 172) / 365)
-radiation_data <- data.frame(
-  day = days_full,
-  radiation = pmax(3, seasonal + rnorm(N_full, 0, 2.5))
-)
-
-# Simulate biomass with daily Euler steps, as the fit below does
-true_params <- list(RUE = 1.0, kappa = 0.5, LAR = 0.008, t_sen = 125, B0 = 15)
-B_full <- numeric(N_full)
-B_full[1] <- true_params$B0
-for (i in 2:N_full) {
-  t <- i - 1
-  green <- 1 / (1 + exp((t - true_params$t_sen) / 7))
-  LAI <- true_params$LAR * B_full[i - 1] * green
-  f_int <- 1 - exp(-true_params$kappa * LAI)
-  B_full[i] <- B_full[i - 1] + true_params$RUE * f_int * radiation_data$radiation[i - 1]
-}
-wheat_full <- data.frame(day = days_full, biomass_true = B_full)
-
-# Weekly measurements with multiplicative error
-wheat_data <- data.frame(
-  day = obs_days,
-  biomass = B_full[obs_days] * exp(rnorm(N_obs, 0, 0.08))
-)
+```{r data-radiation}
+head(wheat_radiation)
 ```
 
-```{r true-maturity, include = FALSE}
-B_maturity_true <- B_full[N_full]
+`wheat_biomass` has weekly measurements of above-ground biomass from day 7.
+They were simulated from the model above, starting from 15 g/m² on day 1, with
+a measurement error of about 8% (`?wheat_biomass` gives the values used):
+
+```{r data-biomass}
+head(wheat_biomass)
 ```
 
-The true biomass at maturity (day 150) is `r round(B_maturity_true)` g/m².
-
-# Visualise the data
-
-```{r plot-synthetic-data, fig.height=6, out.width="100%", fig.cap="Simulated season: radiation rises from about 10 MJ/m²/day in winter to about 20 in spring. Biomass (points; dashed, the true curve) grows slowly in winter, fastest in early spring, and levels off as the canopy senesces."}
-radiation_plot <- ggplot(radiation_data, aes(day, radiation)) +
+```{r plot-data, fig.height=6, out.width="100%", fig.cap="Simulated season: radiation rises from about 10 MJ/m²/day in winter to about 20 in spring. Biomass grows slowly in winter, fastest in early spring, and levels off as the canopy senesces."}
+radiation_plot <- ggplot(wheat_radiation, aes(day, radiation)) +
   geom_line(colour = "#A8998C", linewidth = 0.6) +
   labs(title = "Daily solar radiation", x = "Day after sowing",
        y = "Solar radiation (MJ/m²/day)")
 
-biomass_plot <- ggplot() +
-  geom_line(data = wheat_full, aes(day, biomass_true), colour = "#4D4D4D",
-            linetype = "dashed") +
-  geom_point(data = wheat_data, aes(day, biomass), colour = "#2E4D50", size = 2) +
+biomass_plot <- ggplot(wheat_biomass, aes(day, biomass)) +
+  geom_point(colour = "#2E4D50", size = 2) +
   labs(title = "Above-ground biomass", x = "Day after sowing",
        y = "Above-ground biomass (g/m²)")
 
@@ -206,8 +170,7 @@ biomass_state <- odebox_create_state(
   definition = "Above-ground wheat biomass",
   units = "g/m²",
   equation = ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation,
-  initial = "lognormal(log(15), 0.5)",  # prior on biomass on day 1
-  initial_constraints = "<lower=0>"
+  initial = "lognormal(log(15), 0.5)"  # prior on biomass on day 1
 )
 ```
 
@@ -290,11 +253,11 @@ forcing.
 ```{r fit-model}
 wheat_fit <- odebox_fit(
   wheat_model, wheat_likelihood, wheat_solver,
-  data = wheat_data,
+  data = wheat_biomass,
   time = "day",
   initial_conditions = c(B = 15),
   state_mapping = c(B = "biomass"),
-  forcing_data = radiation_data,
+  forcing_data = wheat_radiation,
   t0 = 1,
   chains = 4,
   parallel_chains = 4,
@@ -316,15 +279,15 @@ fmt <- function(v, digits) {
   e <- est[est$variable == v, ]
   sprintf(paste0("%.", digits, "f [%.", digits, "f, %.", digits, "f]"), e$mean, e$q5, e$q95)
 }
-covered <- with(est, q5 <= unlist(true_params[variable]) &
-                  unlist(true_params[variable]) <= q95)
+true_values <- c(RUE = 1.0, kappa = 0.5, t_sen = 125)
+covered <- with(est, q5 <= true_values[variable] & true_values[variable] <= q95)
 ```
 
 The posterior means and 90% credible intervals are RUE `r fmt("RUE", 2)` g/MJ,
 $\kappa$ `r fmt("kappa", 2)` and $t_{\mathrm{sen}}$ `r fmt("t_sen", 0)` days.
 `r if (all(covered)) "All three intervals cover the true values" else "Not all intervals cover the true values"`
-(RUE = `r true_params$RUE`, $\kappa$ = `r true_params$kappa`,
-$t_{\mathrm{sen}}$ = `r true_params$t_sen`).
+used to simulate the data (RUE = 1.0 g/MJ, $\kappa$ = 0.5 and
+$t_{\mathrm{sen}}$ = 125 days).
 
 ## Diagnostics
 
@@ -337,12 +300,9 @@ mcmc_trace(as_draws_array(wheat_fit), pars = c("RUE", "kappa", "t_sen", "sigma_B
 `plot()` shows the measured biomass with the fitted daily curve, its credible
 interval and the prediction interval for new measurements.
 
-```{r plot-results, out.width="100%", fig.cap="The fitted curve follows the true biomass (dashed) through slow winter growth, the rapid spring phase and the plateau at maturity; the prediction band covers the scatter of the measurements."}
+```{r plot-results, out.width="100%", fig.cap="The fitted curve follows the measurements through slow winter growth, the rapid spring phase and the plateau at maturity; the prediction band covers their scatter."}
 plot(wheat_fit, interval = 0.9) +
-  geom_line(data = wheat_full, aes(day, biomass_true),
-            linetype = "dashed", colour = "#4D4D4D") +
-  labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)",
-       subtitle = "Dashed: true biomass used to simulate the data")
+  labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)")
 ```
 
 `predict()` returns the states only. The quantities inside the rate equation,
@@ -356,7 +316,7 @@ Because the forcing is data, the fitted model can predict biomass under other
 weather without refitting. Here, a season with 30% less radiation every day:
 
 ```{r new-weather, out.width="100%", fig.cap="With 30% less radiation, predicted biomass at maturity falls by more than half. No refit is needed."}
-dull_season <- transform(radiation_data, radiation = 0.7 * radiation)
+dull_season <- transform(wheat_radiation, radiation = 0.7 * radiation)
 
 scenarios <- rbind(
   data.frame(predict(wheat_fit, type = "full"), season = "Observed weather"),

@@ -96,3 +96,9 @@ reference:
   - title: Simulate with deSolve
     contents:
       - odebox_render_desolve
+
+  - title: Data
+    desc: A simulated wheat season, used in the vignettes.
+    contents:
+      - wheat_radiation
+      - wheat_biomass

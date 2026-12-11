@@ -94,9 +94,9 @@ lv <- odebox_create_model(
   name = "lv",
   states = list(
     odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u,
-                        initial = "lognormal(log(30), 1)", initial_constraints = "<lower=0>"),
+                        initial = "lognormal(log(30), 1)"),
     odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v,
-                        initial = "lognormal(log(5), 1)", initial_constraints = "<lower=0>")
+                        initial = "lognormal(log(5), 1)")
   ),
   parameters = list(
     odebox_create_parameter("alpha", "Prey growth", "1/year", "normal(1, 0.5)", "<lower=0>"),

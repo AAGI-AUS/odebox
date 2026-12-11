@@ -58,11 +58,13 @@ test_that("the likelihood must cover exactly the model's states", {
   expect_error(odebox_render_stan(lv_model(), odebox_ode_rk45(), likelihood = extra), "unknown.*w")
 })
 
-test_that("initial states are unbounded unless initial_constraints is given", {
-  lv <- function(cu = "", cv = "") {
+test_that("initial states are bounded as given, or as their prior and link require", {
+  lv <- function(cu = "", cv = "", prior = "normal(1, 1)") {
     m <- lv_model()
-    m$states[[1]]$initial_constraints <- cu
-    m$states[[2]]$initial_constraints <- cv
+    m$states[[1]] <- odebox_create_state("u", "Prey", "-", ~ (alpha - beta * v) * u,
+                                         initial = prior, initial_constraints = cu)
+    m$states[[2]] <- odebox_create_state("v", "Predator", "-", ~ (-gamma + delta * u) * v,
+                                         initial = prior, initial_constraints = cv)
     m
   }
   code <- odebox_render_stan(lv(), odebox_ode_rk45(), lv_likelihood())
@@ -74,13 +76,22 @@ test_that("initial states are unbounded unless initial_constraints is given", {
   expect_true(all(c("  real<lower=0> sigma_u; // measurement error of u",
                     "  sigma_u ~ lognormal(-1, 1);") %in% mixed))
 
-  # A logit or probit link needs an initial state between 0 and 1
+  # A lognormal prior gives <lower=0>
+  logn <- odebox_render_stan(lv(prior = "lognormal(0, 1)"), odebox_ode_rk45(), lv_likelihood())
+  expect_true("  real<lower=0> z0_u; // initial state of u" %in% logn)
+
+  # A logit or probit link keeps an initial state between 0 and 1: bounds left
+  # out are set to that range, bounds given must stay within it
   spec <- list(distribution = "normal", link = "logit", sigma_prior = "normal(0, 1)")
   unit_lik <- odebox_create_likelihood(list(u = spec, v = spec))
-  expect_error(odebox_render_stan(lv(), odebox_ode_rk45(), unit_lik), "must be between 0 and 1")
+  auto <- odebox_render_stan(lv(), odebox_ode_rk45(), unit_lik)
+  expect_true("  real<lower=0, upper=1> z0_u; // initial state of u" %in% auto)
+  auto_logn <- odebox_render_stan(lv(prior = "lognormal(-1, 1)"), odebox_ode_rk45(), unit_lik)
+  expect_true("  real<lower=0, upper=1> z0_v; // initial state of v" %in% auto_logn)
   expect_error(odebox_render_stan(lv("<lower=0>", "<lower=0>"), odebox_ode_rk45(), unit_lik),
                "State 'u' uses a logit link")
   unit <- odebox_render_stan(lv("<lower=0, upper=1>", "<lower=0.2, upper=0.9>"), odebox_ode_rk45(),
                              unit_lik)
-  expect_true("  real<lower=0, upper=1> z0_u; // initial state of u" %in% unit)
+  expect_true(all(c("  real<lower=0, upper=1> z0_u; // initial state of u",
+                    "  real<lower=0.2, upper=0.9> z0_v; // initial state of v") %in% unit))
 })

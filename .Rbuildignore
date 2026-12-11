@@ -14,3 +14,4 @@
 ^vignettes/.*\.Rmd\.orig$
 ^vignettes/precompile\.R$
 ^vignettes/_theme\.R$
+^data-raw$

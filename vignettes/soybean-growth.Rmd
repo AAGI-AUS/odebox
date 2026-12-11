@@ -96,7 +96,9 @@ like a parameter, and `initial` gives its prior. It must be small but positive,
 as a logistic curve that starts at exactly 0 stays at 0: we use a normal prior
 centred on 0.01 g. `initial_constraints = "<lower=0>"` keeps the starting
 value from going below zero, like a parameter's constraints, so this prior is
-cut at zero. When a starting value is known exactly, `initial` takes the number
+cut at zero. A prior defined only for positive values, such as a lognormal,
+sets this bound without `initial_constraints`. When a starting value is known
+exactly, `initial` takes the number
 instead, e.g. `initial = 0`.
 
 
@@ -234,10 +236,10 @@ after the last one.
 ``` r
 predict(fit, times = c(7, 77, 84, 91))
 #>   Time state        mean       lower       upper pred_lower pred_upper
-#> 1    7     W  0.05561375  0.03186183  0.07972146 -0.9168402   1.026234
-#> 2   77     W 17.74447573 16.96970280 18.48887750 16.5086856  18.935073
-#> 3   84     W 18.55990220 17.58049450 19.51479020 17.1390861  19.865772
-#> 4   91     W 18.94080139 17.83603655 20.02047975 17.4436592  20.348663
+#> 1    7     W  0.05561375  0.03186183  0.07972146 -0.9222143  0.9820197
+#> 2   77     W 17.74447573 16.96970280 18.48887750 16.5315404 18.9410939
+#> 3   84     W 18.55990220 17.58049450 19.51479020 17.1486625 19.9446723
+#> 4   91     W 18.94080139 17.83603655 20.02047975 17.4739284 20.3439893
 ```
 
 # Fitting every plot

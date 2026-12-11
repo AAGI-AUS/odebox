@@ -97,14 +97,39 @@ test_that("d() of an unknown state is reported", {
   expect_error(odebox_render_odefun(odebox_create_model("m", states, p)), "'nope'.*does not exist")
 })
 
-test_that("uniform priors without matching bounds give a warning", {
-  expect_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=20>"),
-                 "<lower=20, upper=60>")
-  expect_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=0, upper=60>"),
-                 "uniform")
-  expect_no_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=20, upper=60>"))
-  expect_no_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=20.0,upper=60>"))
-  expect_no_warning(odebox_create_parameter("m", "m", "-", "normal(0, 1)"))
+test_that("bounds left out follow from the prior", {
+  bounds <- function(prior) odebox_create_parameter("m", "m", "-", prior)$constraints
+  expect_equal(bounds("lognormal(0, 1)"), "<lower=0>")
+  expect_equal(bounds("gamma(2, 1)"), "<lower=0>")
+  expect_equal(bounds(" exponential(1)"), "<lower=0>")
+  expect_equal(bounds("beta(2, 2)"), "<lower=0, upper=1>")
+  expect_equal(bounds("uniform(20, 60)"), "<lower=20, upper=60>")
+  expect_equal(bounds("uniform(-0.5, 1.5)"), "<lower=-0.5, upper=1.5>")
+  expect_equal(bounds("normal(0, 1)"), "")
+  expect_equal(bounds("student_t(3, 0, 1)"), "")
+  expect_equal(bounds("uniform(a, b)"), "")
+
+  init_bounds <- function(prior) {
+    odebox_create_state("W", "W", "g", ~ r * W, initial = prior)$initial_constraints
+  }
+  expect_equal(init_bounds("lognormal(log(5), 1)"), "<lower=0>")
+  expect_equal(init_bounds("normal(5, 1)"), "")
+})
+
+test_that("bounds given are kept, and must stay within the values the prior allows", {
+  given <- function(prior, constraints) {
+    odebox_create_parameter("m", "m", "-", prior, constraints)$constraints
+  }
+  expect_equal(given("normal(1, 1)", "<lower=0>"), "<lower=0>")
+  expect_equal(given("lognormal(0, 1)", "<lower=0, upper=100>"), "<lower=0, upper=100>")
+  expect_equal(given("uniform(20, 60)", "<lower=20.0,upper=60>"), "<lower=20.0,upper=60>")
+  expect_equal(given("uniform(20, 60)", "<lower=30, upper=50>"), "<lower=30, upper=50>")
+  expect_error(given("uniform(20, 60)", "<lower=20>"), "within <lower=20, upper=60>")
+  expect_error(given("uniform(20, 60)", "<lower=0, upper=60>"), "Parameter 'm'")
+  expect_error(given("lognormal(0, 1)", "<lower=-1>"), "within <lower=0>")
+  expect_error(given("beta(2, 2)", "<lower=0>"), "within <lower=0, upper=1>")
+  expect_error(odebox_create_state("W", "W", "g", ~ r * W, initial = "gamma(2, 1)",
+                                   initial_constraints = "<lower=-1>"), "State 'W'")
 })
 
 test_that("the model checks its components and that every name is distinct", {

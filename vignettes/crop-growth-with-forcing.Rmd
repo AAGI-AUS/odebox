@@ -74,67 +74,48 @@ library(odebox)
 
 
 
-# Simulate synthetic data
+# The data
 
-The season runs for 150 days from sowing in mid-May. Daily solar radiation is
-lowest in winter and rises through spring, with day-to-day noise from cloud.
-Biomass is simulated from the model with known parameter values, starting from
-15 g/m² on day 1, and measured weekly with an error of about 8%.
+The data are a simulated wheat season of 150 days, sown in mid-May, and come
+with odebox. `wheat_radiation` has the daily solar radiation, the forcing:
 
 
 ``` r
-set.seed(42)
+head(wheat_radiation)
+#>   day radiation
+#> 1   1      14.1
+#> 2   2       9.2
+#> 3   3      11.4
+#> 4   4      12.0
+#> 5   5      11.3
+#> 6   6      10.0
+```
 
-days_full <- 1:150
-N_full <- length(days_full)
-obs_days <- seq(7, 150, by = 7)
-N_obs <- length(obs_days)
+`wheat_biomass` has weekly measurements of above-ground biomass from day 7.
+They were simulated from the model above, starting from 15 g/m² on day 1, with
+a measurement error of about 8% (`?wheat_biomass` gives the values used):
 
-# Daily solar radiation (MJ/m²/day): about 10 in winter, 20 in spring
-doy <- 134 + days_full
-seasonal <- 17.5 - 8.5 * cos(2 * pi * (doy - 172) / 365)
-radiation_data <- data.frame(
-  day = days_full,
-  radiation = pmax(3, seasonal + rnorm(N_full, 0, 2.5))
-)
 
-# Simulate biomass with daily Euler steps, as the fit below does
-true_params <- list(RUE = 1.0, kappa = 0.5, LAR = 0.008, t_sen = 125, B0 = 15)
-B_full <- numeric(N_full)
-B_full[1] <- true_params$B0
-for (i in 2:N_full) {
-  t <- i - 1
-  green <- 1 / (1 + exp((t - true_params$t_sen) / 7))
-  LAI <- true_params$LAR * B_full[i - 1] * green
-  f_int <- 1 - exp(-true_params$kappa * LAI)
-  B_full[i] <- B_full[i - 1] + true_params$RUE * f_int * radiation_data$radiation[i - 1]
-}
-wheat_full <- data.frame(day = days_full, biomass_true = B_full)
-
-# Weekly measurements with multiplicative error
-wheat_data <- data.frame(
-  day = obs_days,
-  biomass = B_full[obs_days] * exp(rnorm(N_obs, 0, 0.08))
-)
+``` r
+head(wheat_biomass)
+#>   day biomass
+#> 1   7    19.3
+#> 2  14    23.4
+#> 3  21    36.0
+#> 4  28    40.8
+#> 5  35    50.2
+#> 6  42    56.5
 ```
 
 
-
-The true biomass at maturity (day 150) is 837 g/m².
-
-# Visualise the data
-
-
 ``` r
-radiation_plot <- ggplot(radiation_data, aes(day, radiation)) +
+radiation_plot <- ggplot(wheat_radiation, aes(day, radiation)) +
   geom_line(colour = "#A8998C", linewidth = 0.6) +
   labs(title = "Daily solar radiation", x = "Day after sowing",
        y = "Solar radiation (MJ/m²/day)")
 
-biomass_plot <- ggplot() +
-  geom_line(data = wheat_full, aes(day, biomass_true), colour = "#4D4D4D",
-            linetype = "dashed") +
-  geom_point(data = wheat_data, aes(day, biomass), colour = "#2E4D50", size = 2) +
+biomass_plot <- ggplot(wheat_biomass, aes(day, biomass)) +
+  geom_point(colour = "#2E4D50", size = 2) +
   labs(title = "Above-ground biomass", x = "Day after sowing",
        y = "Above-ground biomass (g/m²)")
 
@@ -142,8 +123,8 @@ radiation_plot / biomass_plot
 ```
 
 <div class="figure">
-<img src="figures/crop-growth-with-forcing-plot-synthetic-data-1.png" alt="Simulated season: radiation rises from about 10 MJ/m²/day in winter to about 20 in spring. Biomass (points; dashed, the true curve) grows slowly in winter, fastest in early spring, and levels off as the canopy senesces." width="100%" />
-<p class="caption">Simulated season: radiation rises from about 10 MJ/m²/day in winter to about 20 in spring. Biomass (points; dashed, the true curve) grows slowly in winter, fastest in early spring, and levels off as the canopy senesces.</p>
+<img src="figures/crop-growth-with-forcing-plot-data-1.png" alt="Simulated season: radiation rises from about 10 MJ/m²/day in winter to about 20 in spring. Biomass grows slowly in winter, fastest in early spring, and levels off as the canopy senesces." width="100%" />
+<p class="caption">Simulated season: radiation rises from about 10 MJ/m²/day in winter to about 20 in spring. Biomass grows slowly in winter, fastest in early spring, and levels off as the canopy senesces.</p>
 </div>
 
 # Model specification
@@ -205,8 +186,7 @@ biomass_state <- odebox_create_state(
   definition = "Above-ground wheat biomass",
   units = "g/m²",
   equation = ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation,
-  initial = "lognormal(log(15), 0.5)",  # prior on biomass on day 1
-  initial_constraints = "<lower=0>"
+  initial = "lognormal(log(15), 0.5)"  # prior on biomass on day 1
 )
 ```
 
@@ -293,11 +273,11 @@ forcing.
 ``` r
 wheat_fit <- odebox_fit(
   wheat_model, wheat_likelihood, wheat_solver,
-  data = wheat_data,
+  data = wheat_biomass,
   time = "day",
   initial_conditions = c(B = 15),
   state_mapping = c(B = "biomass"),
-  forcing_data = radiation_data,
+  forcing_data = wheat_radiation,
   t0 = 1,
   chains = 4,
   parallel_chains = 4,
@@ -323,20 +303,20 @@ wheat_fit
 #> # A tibble: 5 × 8
 #>   variable     mean     sd       q5      q95  rhat ess_bulk ess_tail
 #>   <chr>       <dbl>  <dbl>    <dbl>    <dbl> <dbl>    <dbl>    <dbl>
-#> 1 RUE        1.10   0.110    0.936    1.30    1.00    1369.    1869.
-#> 2 kappa      0.456  0.0558   0.366    0.550   1.00    1381.    1803.
-#> 3 t_sen    125.     3.40   120.     131.      1.00    1538.    1269.
-#> 4 z0_B      14.7    0.597   13.7     15.7     1.00    2044.    1881.
-#> 5 sigma_B    0.0705 0.0127   0.0527   0.0942  1.00    1645.    1761.
+#> 1 RUE        1.10   0.115    0.939    1.31    1.00     922.    1144.
+#> 2 kappa      0.454  0.0578   0.362    0.551   1.00     914.    1110.
+#> 3 t_sen    124.     3.37   119.     130.      1.00    1477.    1367.
+#> 4 z0_B      14.7    0.594   13.7     15.7     1.00    1552.    1736.
+#> 5 sigma_B    0.0709 0.0131   0.0532   0.0953  1.00    1985.    1952.
 ```
 
 
 
-The posterior means and 90% credible intervals are RUE 1.10 [0.94, 1.30] g/MJ,
-$\kappa$ 0.46 [0.37, 0.55] and $t_{\mathrm{sen}}$ 125 [120, 131] days.
+The posterior means and 90% credible intervals are RUE 1.10 [0.94, 1.31] g/MJ,
+$\kappa$ 0.45 [0.36, 0.55] and $t_{\mathrm{sen}}$ 124 [119, 130] days.
 All three intervals cover the true values
-(RUE = 1, $\kappa$ = 0.5,
-$t_{\mathrm{sen}}$ = 125).
+used to simulate the data (RUE = 1.0 g/MJ, $\kappa$ = 0.5 and
+$t_{\mathrm{sen}}$ = 125 days).
 
 ## Diagnostics
 
@@ -358,15 +338,12 @@ interval and the prediction interval for new measurements.
 
 ``` r
 plot(wheat_fit, interval = 0.9) +
-  geom_line(data = wheat_full, aes(day, biomass_true),
-            linetype = "dashed", colour = "#4D4D4D") +
-  labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)",
-       subtitle = "Dashed: true biomass used to simulate the data")
+  labs(x = "Day after sowing", y = "Above-ground biomass (g/m²)")
 ```
 
 <div class="figure">
-<img src="figures/crop-growth-with-forcing-plot-results-1.png" alt="The fitted curve follows the true biomass (dashed) through slow winter growth, the rapid spring phase and the plateau at maturity; the prediction band covers the scatter of the measurements." width="100%" />
-<p class="caption">The fitted curve follows the true biomass (dashed) through slow winter growth, the rapid spring phase and the plateau at maturity; the prediction band covers the scatter of the measurements.</p>
+<img src="figures/crop-growth-with-forcing-plot-results-1.png" alt="The fitted curve follows the measurements through slow winter growth, the rapid spring phase and the plateau at maturity; the prediction band covers their scatter." width="100%" />
+<p class="caption">The fitted curve follows the measurements through slow winter growth, the rapid spring phase and the plateau at maturity; the prediction band covers their scatter.</p>
 </div>
 
 `predict()` returns the states only. The quantities inside the rate equation,
@@ -381,7 +358,7 @@ weather without refitting. Here, a season with 30% less radiation every day:
 
 
 ``` r
-dull_season <- transform(radiation_data, radiation = 0.7 * radiation)
+dull_season <- transform(wheat_radiation, radiation = 0.7 * radiation)
 
 scenarios <- rbind(
   data.frame(predict(wheat_fit, type = "full"), season = "Observed weather"),

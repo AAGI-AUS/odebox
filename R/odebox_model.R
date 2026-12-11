@@ -58,13 +58,12 @@ odebox_check_name <- function(name, what, reserved = odebox_function_reserved) {
 #'   then a parameter named `z0_<name>` (e.g. `z0_W` in summaries) with that prior, informed by the
 #'   later observations and, if given, by a value measured at `t0`.
 #' @param initial_constraints Bounds of an estimated initial state, written like
-#'   a parameter's constraints: `""` (the default) for no bounds, `"<lower=0>"`
-#'   for a state that cannot be negative (zero is allowed), or
-#'   `"<lower=0, upper=1>"`. With a bound, the prior is cut at it, e.g.
-#'   `initial = "normal(0.01, 0.01)"` with `"<lower=0>"`. A prior that is only
-#'   defined for positive values, such as a lognormal, needs `"<lower=0>"`. A
-#'   state with a logit or probit link in the likelihood needs bounds within 0
-#'   and 1.
+#'   a parameter's constraints, e.g. `"<lower=0>"` for a state that cannot be
+#'   negative (zero is allowed). With a bound, the prior is cut at it, e.g.
+#'   `initial = "normal(0.01, 0.01)"` with `"<lower=0>"`. When left out (`""`),
+#'   they follow from the prior, as for [odebox_create_parameter()] (e.g.
+#'   `"<lower=0>"` for a lognormal prior, none for a normal prior), and from the
+#'   likelihood: a state with a logit or probit link is kept between 0 and 1.
 #' @export
 odebox_create_state <- function(name, definition, units, equation, initial,
                                 initial_constraints = "") {
@@ -84,10 +83,14 @@ odebox_create_state <- function(name, definition, units, equation, initial,
            "not to a known value (initial = ", initial, ").", call. = FALSE)
     }
     fixed <- TRUE
+    auto <- FALSE
   } else if (is.character(initial) && length(initial) == 1 && !is.na(initial) &&
              nzchar(trimws(initial))) {
     fixed <- FALSE
     odebox_parse_init_constraints(initial_constraints, name)
+    auto <- identical(trimws(initial_constraints), "")
+    initial_constraints <- odebox_resolve_bounds(initial_constraints, initial,
+                                                 paste0("State '", name, "'"))
   } else {
     stop("State '", name, "': `initial` must be a single number (a known value) or a Stan ",
          "prior string (an estimated one).", call. = FALSE)
@@ -99,7 +102,8 @@ odebox_create_state <- function(name, definition, units, equation, initial,
     equation = equation,
     initial = initial,
     initial_fixed = fixed,
-    initial_constraints = initial_constraints
+    initial_constraints = initial_constraints,
+    initial_constraints_auto = auto
   ), class = "odebox_state")
 }
 
@@ -109,12 +113,17 @@ odebox_create_state <- function(name, definition, units, equation, initial,
 #' @param definition Description of the parameter
 #' @param units Units of the parameter
 #' @param prior Stan prior string (e.g., "normal(0,1)")
-#' @param constraints Stan constraints (e.g., "<lower=0>")
+#' @param constraints Stan constraints (e.g., "<lower=0>"). When left out
+#'   (`""`), they follow from the prior: `"<lower=0>"` for a prior defined only
+#'   for positive values (lognormal, gamma, exponential, Weibull, ...),
+#'   `"<lower=0, upper=1>"` for a beta prior, `"<lower=a, upper=b>"` for
+#'   `uniform(a, b)`, and none otherwise (e.g. a normal prior). Constraints you
+#'   give are kept, and must stay within the values the prior allows.
 #' @export
 odebox_create_parameter <- function(name, definition, units, prior, constraints = "") {
   odebox_check_name(name, "Parameter",
                     reserved = union(odebox_function_reserved, odebox_program_reserved))
-  odebox_check_uniform_bounds(name, prior, constraints)
+  constraints <- odebox_resolve_bounds(constraints, prior, paste0("Parameter '", name, "'"))
   structure(list(
     name = name,
     definition = definition,
@@ -124,27 +133,56 @@ odebox_create_parameter <- function(name, definition, units, prior, constraints 
   ), class = "odebox_parameter")
 }
 
-# A uniform(a, b) prior needs matching <lower=a, upper=b> constraints: without
-# them the sampler proposes values with zero prior density, which are rejected
-odebox_check_uniform_bounds <- function(name, prior, constraints) {
-  m <- regmatches(prior, regexec("^\\s*uniform\\(\\s*([^,]+?)\\s*,\\s*([^)]+?)\\s*\\)\\s*$", prior))[[1]]
-  if (length(m) == 0) {
-    return(invisible())
+# Priors defined only for positive values, or only between 0 and 1
+odebox_positive_priors <- c("lognormal", "gamma", "inv_gamma", "exponential", "weibull",
+                            "frechet", "rayleigh", "chi_square", "inv_chi_square",
+                            "scaled_inv_chi_square", "loglogistic")
+odebox_unit_priors <- c("beta", "beta_proportion")
+
+# Values a prior allows, c(lower, upper), or NULL when it allows any value (or
+# is not recognised)
+odebox_prior_support <- function(prior) {
+  if (!is.character(prior) || length(prior) != 1) return(NULL)
+  dist <- regmatches(prior, regexec("^\\s*([A-Za-z_]+)\\s*\\(", prior))[[1]]
+  if (length(dist) == 0) return(NULL)
+  dist <- dist[2]
+  if (dist %in% odebox_positive_priors) return(c(0, Inf))
+  if (dist %in% odebox_unit_priors) return(c(0, 1))
+  if (dist == "uniform") {
+    ab <- regmatches(prior, regexec("^\\s*uniform\\(\\s*([^,]+?)\\s*,\\s*([^)]+?)\\s*\\)\\s*$", prior))[[1]]
+    ab <- suppressWarnings(as.numeric(ab[-1]))
+    if (length(ab) == 2 && all(is.finite(ab)) && ab[1] < ab[2]) return(ab)
   }
-  bound <- function(which) {
-    b <- regmatches(constraints, regexec(paste0(which, "\\s*=\\s*([^,>]+)"), constraints))[[1]]
-    if (length(b) == 0) NA_character_ else trimws(b[2])
+  NULL
+}
+
+# Constraint string for given bounds, e.g. c(0, Inf) -> "<lower=0>"
+odebox_bounds_string <- function(lower, upper) {
+  num <- function(x) as.character(signif(x, 15))
+  parts <- c(if (is.finite(lower)) paste0("lower=", num(lower)),
+             if (is.finite(upper)) paste0("upper=", num(upper)))
+  if (length(parts) == 0) "" else paste0("<", paste(parts, collapse = ", "), ">")
+}
+
+# Bounds of a parameter or estimated initial state. Left out, they follow from
+# the prior; given, they are kept, but must stay within the values the prior
+# allows, or the sampler would propose values of zero prior density
+odebox_resolve_bounds <- function(constraints, prior, what) {
+  support <- odebox_prior_support(prior)
+  if (identical(trimws(constraints), "")) {
+    if (is.null(support)) return("")
+    return(odebox_bounds_string(support[1], support[2]))
   }
-  as_num <- function(x) suppressWarnings(as.numeric(x))
-  lower <- bound("lower")
-  upper <- bound("upper")
-  if (is.na(lower) || is.na(upper) || !isTRUE(as_num(lower) == as_num(m[2])) ||
-      !isTRUE(as_num(upper) == as_num(m[3]))) {
-    warning("Parameter '", name, "' has prior ", prior, " but constraints '", constraints,
-            "'. Use constraints = \"<lower=", m[2], ", upper=", m[3], ">\" so the sampler ",
-            "stays where the prior density is positive.", call. = FALSE)
+  if (is.null(support)) return(constraints)
+  given <- tryCatch(odebox_parse_init_constraints(constraints, ""), error = function(e) NULL)
+  if (is.null(given)) return(constraints)
+  if (given[["lower"]] < support[1] || given[["upper"]] > support[2]) {
+    allowed <- odebox_bounds_string(support[1], support[2])
+    stop(what, " has prior ", prior, ", which allows only values within ", allowed,
+         ", but constraints '", constraints, "' allow others. Use constraints within ",
+         allowed, ", or leave them out to use ", allowed, ".", call. = FALSE)
   }
-  invisible()
+  constraints
 }
 
 #' Create an odebox ODE model object
@@ -616,19 +654,22 @@ generate_state_likelihood_code <- function(likelihood, model) {
 }
 
 # Constraints of the initial states, in model state order
-# Bounds of each initial state, as given in the state. A state observed through
-# a logit or probit link must start between 0 and 1, so its bounds must say so
+# Bounds of each initial state, as set in the state. A state observed through
+# a logit or probit link must start between 0 and 1: bounds left out are set to
+# that range, and bounds given must stay within it
 odebox_init_constraints <- function(model, likelihood = NULL) {
   vapply(model$states, function(s) {
     spec <- likelihood$states[[s$name]]
     unit_link <- intersect(c(spec$link, spec$initial_link), c("logit", "probit"))
-    if (!s$initial_fixed && length(unit_link) > 0) {
-      bounds <- odebox_parse_init_constraints(s$initial_constraints, s$name)
-      if (bounds[["lower"]] < 0 || bounds[["upper"]] > 1) {
-        stop("State '", s$name, "' uses a ", unit_link[1], " link, so its initial state ",
-             "must be between 0 and 1: set initial_constraints = \"<lower=0, upper=1>\" in ",
-             "odebox_create_state().", call. = FALSE)
-      }
+    if (s$initial_fixed || length(unit_link) == 0) return(s$initial_constraints)
+    bounds <- odebox_parse_init_constraints(s$initial_constraints, s$name)
+    if (isTRUE(s$initial_constraints_auto)) {
+      return(odebox_bounds_string(max(0, bounds[["lower"]]), min(1, bounds[["upper"]])))
+    }
+    if (bounds[["lower"]] < 0 || bounds[["upper"]] > 1) {
+      stop("State '", s$name, "' uses a ", unit_link[1], " link, so its initial state ",
+           "must be between 0 and 1: use initial_constraints within ",
+           "\"<lower=0, upper=1>\", or leave them out.", call. = FALSE)
     }
     s$initial_constraints
   }, character(1))

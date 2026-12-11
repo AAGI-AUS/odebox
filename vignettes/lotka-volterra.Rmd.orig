@@ -83,8 +83,7 @@ prey_state <- odebox_create_state(
   definition = "Prey population",
   units = "individuals",
   equation = ~ (alpha - beta * v) * u,
-  initial = "lognormal(log(10), 1)",  # prior on the initial value
-  initial_constraints = "<lower=0>"   # populations cannot be negative
+  initial = "lognormal(log(10), 1)"  # prior on the initial value
 )
 
 # Predator population state
@@ -93,13 +92,15 @@ predator_state <- odebox_create_state(
   definition = "Predator population",
   units = "individuals",
   equation = ~ (-gamma + delta * u) * v,
-  initial = "lognormal(log(10), 1)",  # prior on the initial value
-  initial_constraints = "<lower=0>"
+  initial = "lognormal(log(10), 1)"  # prior on the initial value
 )
 
 # Combine states
 lv_states <- list(prey_state, predator_state)
 ```
+
+A lognormal prior allows only positive values, so the initial populations are
+kept above zero without `initial_constraints`.
 
 ## Specify the parameters
 

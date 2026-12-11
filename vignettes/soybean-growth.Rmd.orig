@@ -95,7 +95,9 @@ like a parameter, and `initial` gives its prior. It must be small but positive,
 as a logistic curve that starts at exactly 0 stays at 0: we use a normal prior
 centred on 0.01 g. `initial_constraints = "<lower=0>"` keeps the starting
 value from going below zero, like a parameter's constraints, so this prior is
-cut at zero. When a starting value is known exactly, `initial` takes the number
+cut at zero. A prior defined only for positive values, such as a lognormal,
+sets this bound without `initial_constraints`. When a starting value is known
+exactly, `initial` takes the number
 instead, e.g. `initial = 0`.
 
 ```{r state}

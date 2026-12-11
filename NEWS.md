@@ -27,6 +27,15 @@ driven by forcing data.
   `if`/`else`), orders them so that each is defined before the helpers that
   call it, and uses them unchanged in the deSolve export.
   `odebox_function_stan()` shows the generated Stan code.
+* Bounds of a parameter or an estimated initial state follow from its prior
+  when left out: `<lower=0>` for priors defined only for positive values
+  (lognormal, gamma, exponential, Weibull, ...), `<lower=0, upper=1>` for
+  beta, and `<lower=a, upper=b>` for `uniform(a, b)`; none for priors such as
+  the normal. An initial state with a logit or probit link is kept within 0
+  and 1. Bounds that are given are kept, and are an error if they allow values
+  the prior does not (this replaces the warning for `uniform()` priors).
+* Datasets `wheat_radiation` and `wheat_biomass`: a simulated wheat season,
+  used in the crop growth vignette.
 * New vignette: soybean growth, fitting field plots one at a time and comparing
   with nonlinear least squares.
 
@@ -36,9 +45,8 @@ driven by forcing data.
   which is required: a prior string when it is estimated, or a number when it
   is known (e.g. `initial = 0` for thermal time at emergence), in which case it
   is fixed and not a parameter. Its bounds are set by `initial_constraints`,
-  written like a parameter's constraints; as for parameters, there are none
-  unless given (e.g. `"<lower=0>"`). A state with a logit or probit link must
-  be bounded within 0 and 1.
+  written like a parameter's constraints, or follow from the prior and the
+  link when left out (see below).
   An estimated initial state is a parameter named `z0_<state>` (e.g. `z0_W`),
   in summaries and draws; it was the element `z_init[k]` of a vector.
   `odebox_create_likelihood()` now describes the observations only, and rejects
