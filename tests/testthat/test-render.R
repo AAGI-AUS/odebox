@@ -70,7 +70,7 @@ test_that("predictions follow model state order whatever the likelihood order", 
   # TT is the third state in the model
   expect_true(any(grepl("y_rep[i_time, 3] = lognormal_rng(log(z[i_time, 3]), sigma[3]);", code, fixed = TRUE)))
   expect_true(any(grepl("y_rep[i_time, 1] = normal_rng(z[i_time, 1], sigma[1]);", code, fixed = TRUE)))
-  expect_true(any(grepl("y[:, 3] ~ lognormal(log(z[:, 3]), sigma[3]);", code, fixed = TRUE)))
+  expect_true(any(grepl("y[y_idx[1:N_y[3], 3], 3] ~ lognormal(log(z[y_idx[1:N_y[3], 3], 3]), sigma[3]);", code, fixed = TRUE)))
 })
 
 test_that("the Euler solver is rendered once, with the model's function name", {

@@ -21,7 +21,9 @@
 #' @param likelihood Likelihood from [odebox_create_likelihood()]
 #' @param solver Solver from [odebox_ode_rk45()], [odebox_ode_bdf()],
 #'   [odebox_ode_adams()], [odebox_ode_ckrk()] or [odebox_ode_euler()]
-#' @param data Data frame with the time column and one column per state
+#' @param data Data frame with the time column and one column per state. A
+#'   missing value (`NA`) leaves out only that state's observation at that time;
+#'   rows where every state is missing are dropped. Other columns are ignored
 #' @param time Name of the time column in `data` (and in `forcing`)
 #' @param initial_conditions Named numeric vector of observed values at `t0`,
 #'   one per state
@@ -368,12 +370,17 @@ plot.odebox_fit <- function(x, type = "full", interval = 0.9, ...) {
   names(pred)[names(pred) == x$time] <- "time"
   pred$state <- factor(pred$state, levels = state_names, labels = labels)
 
-  y <- rbind(as.numeric(x$stan_data$y_init), x$stan_data$y)
+  y <- x$stan_data$y
+  for (k in seq_len(ncol(y))) {
+    y[setdiff(seq_len(nrow(y)), x$stan_data$y_idx[seq_len(x$stan_data$N_y[k]), k]), k] <- NA
+  }
+  y <- rbind(as.numeric(x$stan_data$y_init), y)
   obs <- data.frame(
     time = rep(c(x$t0, as.numeric(x$stan_data$ts)), times = length(state_names)),
     state = factor(rep(state_names, each = nrow(y)), levels = state_names, labels = labels),
     value = as.numeric(y)
   )
+  obs <- obs[!is.na(obs$value), , drop = FALSE]
 
   pal <- odebox_pal
   pct <- paste0(round(100 * interval), "%")

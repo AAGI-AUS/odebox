@@ -66,6 +66,9 @@ driven by forcing data.
   generated code.
 * The Euler solver overshot when the gap between output times was not a
   multiple of `dt`.
+* A missing value for one state dropped the whole row, so the other states'
+  observations at that time were lost. Each state's likelihood now uses the
+  times where that state was observed.
 * Observations were constrained to be positive, so normal data could not be
   negative.
 * Predictions on a full grid matched observations to the nearest whole time,

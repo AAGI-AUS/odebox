@@ -27,7 +27,9 @@
         array[N] real ts; // time points
         real t0; // time of the initial conditions
         array[2] real y_init; // initial observations
-        array[N, 2] real y; // observed data
+        array[N, 2] real y; // observed data (0 where missing)
+        array[2] int<lower=0, upper=N> N_y; // observed values per state
+        array[N, 2] int<lower=0, upper=N> y_idx; // rows observed for each state
         // Solver settings
         real<lower=0> rel_tol; // relative tolerance
         real<lower=0> abs_tol; // absolute tolerance
@@ -72,8 +74,8 @@
         y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
       
         // Observation likelihood
-        y[:, 1] ~ lognormal(log(z[:, 1]), sigma[1]);
-        y[:, 2] ~ lognormal(log(z[:, 2]), sigma[2]);
+        y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
+        y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma[2]);
       }
       
       generated quantities {
@@ -127,7 +129,9 @@
         array[N] int<lower=1, upper=N_full> obs_idx; // position of each observation in ts_full
         real t0; // time of the initial conditions
         array[2] real y_init; // initial observations
-        array[N, 2] real y; // observed data
+        array[N, 2] real y; // observed data (0 where missing)
+        array[2] int<lower=0, upper=N> N_y; // observed values per state
+        array[N, 2] int<lower=0, upper=N> y_idx; // rows observed for each state
         // Solver settings
         real<lower=0> rel_tol; // relative tolerance
         real<lower=0> abs_tol; // absolute tolerance
@@ -176,8 +180,8 @@
         y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
       
         // Observation likelihood
-        y[:, 1] ~ lognormal(log(z[:, 1]), sigma[1]);
-        y[:, 2] ~ lognormal(log(z[:, 2]), sigma[2]);
+        y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
+        y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma[2]);
       }
       
       generated quantities {
@@ -275,7 +279,9 @@
         array[N] real ts; // time points
         real t0; // time of the initial conditions
         array[1] real y_init; // initial observations
-        array[N, 1] real y; // observed data
+        array[N, 1] real y; // observed data (0 where missing)
+        array[1] int<lower=0, upper=N> N_y; // observed values per state
+        array[N, 1] int<lower=0, upper=N> y_idx; // rows observed for each state
         // Solver settings
         real<lower=0> dt; // Euler step size
         // Forcing variables data
@@ -318,7 +324,7 @@
         y_init[1] ~ normal(z_init[1], sigma[1]);
       
         // Observation likelihood
-        y[:, 1] ~ normal(z[:, 1], sigma[1]);
+        y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma[1]);
       }
       
       generated quantities {
@@ -384,7 +390,9 @@
         array[N] real ts; // time points
         real t0; // time of the initial conditions
         array[3] real y_init; // initial observations
-        array[N, 3] real y; // observed data
+        array[N, 3] real y; // observed data (0 where missing)
+        array[3] int<lower=0, upper=N> N_y; // observed values per state
+        array[N, 3] int<lower=0, upper=N> y_idx; // rows observed for each state
         // Solver settings
         real<lower=0> rel_tol; // relative tolerance
         real<lower=0> abs_tol; // absolute tolerance
@@ -435,9 +443,9 @@
         y_init[3] ~ normal(z_init[3], sigma[3]);
       
         // Observation likelihood
-        y[:, 1] ~ normal(z[:, 1], sigma[1]);
-        y[:, 2] ~ normal(z[:, 2], sigma[2]);
-        y[:, 3] ~ normal(z[:, 3], sigma[3]);
+        y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma[1]);
+        y[y_idx[1:N_y[2], 2], 2] ~ normal(z[y_idx[1:N_y[2], 2], 2], sigma[2]);
+        y[y_idx[1:N_y[3], 3], 3] ~ normal(z[y_idx[1:N_y[3], 3], 3], sigma[3]);
       }
       
       generated quantities {

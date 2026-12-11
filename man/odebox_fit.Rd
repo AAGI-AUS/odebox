@@ -27,7 +27,9 @@ odebox_fit(
 \item{solver}{Solver from \code{\link[=odebox_ode_rk45]{odebox_ode_rk45()}}, \code{\link[=odebox_ode_bdf]{odebox_ode_bdf()}},
 \code{\link[=odebox_ode_adams]{odebox_ode_adams()}}, \code{\link[=odebox_ode_ckrk]{odebox_ode_ckrk()}} or \code{\link[=odebox_ode_euler]{odebox_ode_euler()}}}
 
-\item{data}{Data frame with the time column and one column per state}
+\item{data}{Data frame with the time column and one column per state. A
+missing value (\code{NA}) leaves out only that state's observation at that time;
+rows where every state is missing are dropped. Other columns are ignored}
 
 \item{time}{Name of the time column in \code{data} (and in \code{forcing})}
 

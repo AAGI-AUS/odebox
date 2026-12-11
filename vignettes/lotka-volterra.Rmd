@@ -224,14 +224,14 @@ fit
 #> # A tibble: 8 × 8
 #>   variable     mean      sd      q5     q95  rhat ess_bulk ess_tail
 #>   <chr>       <dbl>   <dbl>   <dbl>   <dbl> <dbl>    <dbl>    <dbl>
-#> 1 alpha      0.543  0.0637   0.445   0.654  1.01      529.     793.
-#> 2 beta       0.0275 0.00418  0.0214  0.0350 1.00      591.     778.
-#> 3 gamma      0.805  0.0907   0.669   0.964  1.01      523.     729.
-#> 4 delta      0.0243 0.00360  0.0191  0.0307 1.00      568.     705.
-#> 5 z_init[1] 34.0    2.86    29.6    39.1    1.000    1410.    1267.
-#> 6 z_init[2]  5.93   0.542    5.06    6.84   1.00      965.    1255.
-#> 7 sigma[1]   0.248  0.0443   0.188   0.328  1.00     1373.    1228.
-#> 8 sigma[2]   0.253  0.0452   0.192   0.333  1.000    1550.    1177.
+#> 1 alpha      0.551  0.0634   0.451   0.662  1.00      585.     797.
+#> 2 beta       0.0279 0.00414  0.0217  0.0353 1.00      629.     773.
+#> 3 gamma      0.795  0.0880   0.659   0.953  1.00      577.     725.
+#> 4 delta      0.0239 0.00344  0.0189  0.0300 1.01      602.     672.
+#> 5 z_init[1] 33.9    2.97    29.3    39.0    1.00     1237.    1207.
+#> 6 z_init[2]  5.97   0.548    5.12    6.91   1.00     1264.    1096.
+#> 7 sigma[1]   0.248  0.0452   0.187   0.332  0.999    1492.    1322.
+#> 8 sigma[2]   0.251  0.0448   0.187   0.336  1.00     1285.     948.
 ```
 
 The printout gives the model, solver and data, the sampler diagnostics, and a
@@ -299,12 +299,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 33.98734 29.63373 39.08333   22.31615   51.18738
-#> 2    1     u 49.14252 42.63982 56.68867   32.09847   76.85195
-#> 3    2     u 65.38191 55.30852 76.47040   42.06930  101.17527
-#> 4    3     u 65.30980 54.96007 77.57077   41.15020  101.12572
-#> 5    4     u 38.47735 32.52997 45.49206   24.08846   58.75165
-#> 6    5     u 19.35874 16.61598 22.31586   12.53431   29.55873
+#> 1    0     u 33.92374 29.31186 38.95639   21.49101   52.02808
+#> 2    1     u 49.26605 42.42450 57.22247   31.48562   76.12785
+#> 3    2     u 65.79206 55.81883 77.36066   42.77540  104.15799
+#> 4    3     u 65.78018 55.16373 78.08667   41.02770  102.57770
+#> 5    4     u 38.61023 32.26302 45.81042   24.55956   59.44245
+#> 6    5     u 19.31132 16.56744 22.47185   12.34151   30.40107
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
@@ -341,7 +341,9 @@ odebox_stancode(fit)
 #>   array[N] real ts; // time points
 #>   real t0; // time of the initial conditions
 #>   array[2] real y_init; // initial observations
-#>   array[N, 2] real y; // observed data
+#>   array[N, 2] real y; // observed data (0 where missing)
+#>   array[2] int<lower=0, upper=N> N_y; // observed values per state
+#>   array[N, 2] int<lower=0, upper=N> y_idx; // rows observed for each state
 #>   // Solver settings
 #>   real<lower=0> rel_tol; // relative tolerance
 #>   real<lower=0> abs_tol; // absolute tolerance
@@ -386,8 +388,8 @@ odebox_stancode(fit)
 #>   y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
 #> 
 #>   // Observation likelihood
-#>   y[:, 1] ~ lognormal(log(z[:, 1]), sigma[1]);
-#>   y[:, 2] ~ lognormal(log(z[:, 2]), sigma[2]);
+#>   y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
+#>   y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma[2]);
 #> }
 #> 
 #> generated quantities {
@@ -474,7 +476,8 @@ stan_data <- odebox_prepare_data(
 names(stan_data)
 #>  [1] "N_full"        "ts_full"       "N"             "ts"           
 #>  [5] "obs_idx"       "t0"            "y_init"        "y"            
-#>  [9] "rel_tol"       "abs_tol"       "max_num_steps"
+#>  [9] "N_y"           "y_idx"         "rel_tol"       "abs_tol"      
+#> [13] "max_num_steps"
 ```
 
 The file and the data then work with cmdstanr directly. With the same settings
@@ -496,10 +499,10 @@ data.frame(
   cmdstanr = direct_fit$summary(parameters)$mean
 )
 #>   parameter odebox_fit   cmdstanr
-#> 1     alpha 0.54305506 0.54305506
-#> 2      beta 0.02754207 0.02754207
-#> 3     gamma 0.80542442 0.80542442
-#> 4     delta 0.02430916 0.02430916
+#> 1     alpha 0.55076713 0.55076713
+#> 2      beta 0.02792273 0.02792273
+#> 3     gamma 0.79496252 0.79496252
+#> 4     delta 0.02394417 0.02394417
 ```
 
 The `summary()`, `plot()` and `predict()` methods need an `odebox_fit`, so with

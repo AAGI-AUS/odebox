@@ -324,27 +324,33 @@ prepare_observation_data <- function(observations, indep_col, state_names, state
   observations <- observations[order(observations[[indep_col]]), ]
   observations <- observations[!is.na(observations[[indep_col]]), ]
 
-  # Remove rows with any missing state variables
-  for (col in state_cols) {
-    observations <- observations[!is.na(observations[[col]]), ]
-  }
+  # Keep rows where at least one state was observed: a state missing on a row
+  # leaves that row out of its own likelihood only, not the others'
+  observed <- !is.na(as.matrix(observations[, unname(state_cols), drop = FALSE]))
+  observations <- observations[rowSums(observed) > 0, , drop = FALSE]
 
   if (nrow(observations) == 0) {
-    stop("No complete observations found after removing missing values")
+    stop("No observations found: every state value is missing")
   }
 
   # Get observation times
   obs_times <- observations[[indep_col]]
 
-  # Extract state variable matrix
-  if (is.null(names(state_cols))) {
-    # No mapping - direct column selection
-    y_matrix <- as.matrix(observations[, state_cols, drop = FALSE])
-  } else {
-    # With mapping - reorder to match model state order
-    col_order <- state_cols[state_names]
-    y_matrix <- as.matrix(observations[, col_order, drop = FALSE])
+  # Extract state variable matrix, in model state order
+  col_order <- if (is.null(names(state_cols))) state_cols else state_cols[state_names]
+  y_matrix <- as.matrix(observations[, unname(col_order), drop = FALSE])
+  storage.mode(y_matrix) <- "double"
+  colnames(y_matrix) <- state_names
+
+  # Rows observed for each state, padded with 0 (Stan data cannot be NA)
+  observed <- !is.na(y_matrix)
+  N_y <- colSums(observed)
+  y_idx <- matrix(0L, nrow(y_matrix), ncol(y_matrix))
+  for (k in seq_len(ncol(y_matrix))) {
+    rows <- which(observed[, k])
+    y_idx[seq_along(rows), k] <- rows
   }
+  y_matrix[!observed] <- 0
 
   # Create initial conditions vector in model order
   y_init <- initial_conditions[state_names]
@@ -353,7 +359,9 @@ prepare_observation_data <- function(observations, indep_col, state_names, state
     N = length(obs_times),
     ts = as.array(obs_times),
     y_init = as.array(y_init),
-    y = y_matrix
+    y = unname(y_matrix),
+    N_y = as.array(unname(as.integer(N_y))),
+    y_idx = y_idx
   )
 }
 
@@ -373,7 +381,9 @@ create_stan_data_structure <- function(obs_data, forcing_arrays, N_full, ts_full
     obs_idx = obs_data$obs_idx,
     t0 = obs_data$t0,
     y_init = obs_data$y_init,
-    y = obs_data$y
+    y = obs_data$y,
+    N_y = obs_data$N_y,
+    y_idx = obs_data$y_idx
   )
 
   # Add forcing data if present
@@ -385,7 +395,8 @@ create_stan_data_structure <- function(obs_data, forcing_arrays, N_full, ts_full
     message("Stan data summary:\n",
             "  Full period: ", N_full, " time points\n",
             "  Observations: ", obs_data$N, " time points\n",
-            "  State variables: ", ncol(obs_data$y),
+            "  State variables: ", ncol(obs_data$y), " (observed values per state: ",
+            paste(obs_data$N_y, collapse = ", "), ")",
             if (!is.null(forcing_arrays)) {
               paste0("\n  Forcing variables: ", forcing_arrays$N_forcing_vars,
                      "\n  Forcing time points: ", forcing_arrays$N_forcing)

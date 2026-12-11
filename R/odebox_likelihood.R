@@ -145,8 +145,10 @@ odebox_link_expression <- function(x, link) {
 
 #' Stan sampling statement for one state's observations
 #'
-#' @param obs Observation expression, e.g. `"y[:, 1]"` or `"y_init[1]"`
-#' @param state ODE solution expression, e.g. `"z[:, 1]"` or `"z_init[1]"`
+#' @param obs Observation expression, e.g. `"y[y_idx[1:N_y[1], 1], 1]"` or
+#'   `"y_init[1]"`; a vector of observations contains `:`
+#' @param state ODE solution expression, e.g. `"z[y_idx[1:N_y[1], 1], 1]"` or
+#'   `"z_init[1]"`
 #' @param distribution,link Observation model (see [odebox_create_likelihood()])
 #' @param sigma Error parameter expression, e.g. `"sigma[1]"`
 #' @noRd
@@ -154,7 +156,7 @@ odebox_lik_statement <- function(obs, state, distribution, link, sigma) {
   rhs <- switch(distribution,
     normal = paste0("normal(", odebox_link_expression(state, link), ", ", sigma, ")"),
     lognormal = paste0("lognormal(log(", state, "), ", sigma, ")"),
-    gamma = if (grepl("[:", state, fixed = TRUE)) {
+    gamma = if (grepl(":", state, fixed = TRUE)) {
       paste0("gamma(inv_square(", sigma, "), inv_square(", sigma, ") ./ to_vector(", state, "))")
     } else {
       paste0("gamma(inv_square(", sigma, "), inv_square(", sigma, ") / ", state, ")")

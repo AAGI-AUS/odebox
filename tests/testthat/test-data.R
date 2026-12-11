@@ -87,3 +87,24 @@ test_that("input errors are reported", {
                                    initial_conditions = c(u = 1), verbose = FALSE),
                "Missing initial conditions for states: v")
 })
+
+test_that("a missing value removes only that state's observation, not the row", {
+  obs <- data.frame(time = c(1, 2, 3, 4), u = c(10, NA, 12, NA), v = c(5, 6, NA, NA))
+  d <- odebox_prepare_data(lv_model(), obs, initial_conditions = c(u = 9, v = 4), verbose = FALSE)
+  expect_equal(as.numeric(d$ts), c(1, 2, 3))
+  expect_equal(as.integer(d$N_y), c(2L, 2L))
+  expect_equal(d$y_idx[1:2, 1], c(1L, 3L))
+  expect_equal(d$y_idx[1:2, 2], c(1L, 2L))
+  expect_false(anyNA(d$y))
+
+  # With a mapping, columns are matched to states by name, not position
+  obs2 <- data.frame(time = 1:3, pred = c(5, NA, 7), prey = c(10, 11, NA))
+  d2 <- odebox_prepare_data(lv_model(), obs2, initial_conditions = c(u = 9, v = 4),
+                            state_mapping = c(u = "prey", v = "pred"), verbose = FALSE)
+  expect_equal(d2$y[, 1], c(10, 11, 0))
+  expect_equal(d2$y_idx[1:2, 2], c(1L, 3L))
+
+  all_missing <- data.frame(time = 1:2, u = NA_real_, v = NA_real_)
+  expect_error(odebox_prepare_data(lv_model(), all_missing, initial_conditions = c(u = 9, v = 4),
+                                   verbose = FALSE), "every state value is missing")
+})

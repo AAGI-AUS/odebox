@@ -22,7 +22,7 @@ odebox_function_reserved <- c("t", "z", "theta", "dzdt", "forcing_times", "forci
 
 # Names declared at the top level of the generated Stan program
 odebox_program_reserved <- c(
-  "N", "ts", "t0", "y", "y_init", "N_full", "ts_full", "obs_idx", "N_forcing",
+  "N", "ts", "t0", "y", "y_init", "N_y", "y_idx", "N_full", "ts_full", "obs_idx", "N_forcing",
   "N_forcing_vars", "forcing_times", "forcing_data", "z_init", "sigma", "theta",
   "sol", "z", "y_rep", "y_init_rep", "i_time", "i_state",
   "rel_tol", "abs_tol", "max_num_steps", "dt",
@@ -424,7 +424,9 @@ odebox_data_block <- function(n_state, n_obs = NULL, model = NULL, include_predi
   obs_data <- c(
     "  real t0; // time of the initial conditions",
     paste0("  array[", n_obs, "] real y_init; // initial observations"),
-    paste0("  array[N, ", n_obs, "] real y; // observed data")
+    paste0("  array[N, ", n_obs, "] real y; // observed data (0 where missing)"),
+    paste0("  array[", n_obs, "] int<lower=0, upper=N> N_y; // observed values per state"),
+    paste0("  array[N, ", n_obs, "] int<lower=0, upper=N> y_idx; // rows observed for each state")
   )
 
   if (include_predictions == "full") {
@@ -551,6 +553,8 @@ generate_state_likelihood_code <- function(likelihood, model) {
   for (k in i) {
     spec <- specs[[k]]
     sigma <- paste0("sigma[", k, "]")
+    # Each state's likelihood uses only the rows where it was observed
+    rows <- paste0("y_idx[1:N_y[", k, "], ", k, "]")
     init_lines <- c(
       init_lines,
       paste0("  z_init[", k, "] ~ ", spec$init_prior, ";"),
@@ -559,7 +563,8 @@ generate_state_likelihood_code <- function(likelihood, model) {
     )
     obs_lines <- c(
       obs_lines,
-      paste0("  ", odebox_lik_statement(paste0("y[:, ", k, "]"), paste0("z[:, ", k, "]"),
+      paste0("  ", odebox_lik_statement(paste0("y[", rows, ", ", k, "]"),
+                                        paste0("z[", rows, ", ", k, "]"),
                                         spec$distribution, spec$link, sigma))
     )
   }

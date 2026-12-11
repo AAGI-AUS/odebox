@@ -25,8 +25,12 @@ r_log_density <- function(p, d, dens_a, dens_b) {
     sum(stats::dnorm(p$sigma, 0, 1, log = TRUE)) +
     stats::dnorm(p$z_init[1], 5, 2, log = TRUE) + stats::dnorm(p$z_init[2], 1, 1, log = TRUE) +
     dens_a(d$y_init[1], p$z_init[1], p$sigma[1]) + dens_b(d$y_init[2], p$z_init[2], p$sigma[2]) +
-    sum(dens_a(d$y[, 1], z[, 1], p$sigma[1])) + sum(dens_b(d$y[, 2], z[, 2], p$sigma[2]))
+    sum(dens_a(d$y[rows(d, 1), 1], z[rows(d, 1), 1], p$sigma[1])) +
+    sum(dens_b(d$y[rows(d, 2), 2], z[rows(d, 2), 2], p$sigma[2]))
 }
+
+# Rows where state k was observed
+rows <- function(d, k) d$y_idx[seq_len(d$N_y[k]), k]
 
 check_density <- function(spec_a, spec_b, dens_a, dens_b, y) {
   lik <- odebox_create_likelihood(list(
@@ -88,4 +92,27 @@ test_that("gamma with shape 1/CV^2 and rate shape/mean has the stated mean and C
   x <- stats::rgamma(2e5, shape = 1 / cv^2, rate = 1 / (cv^2 * m))
   expect_equal(mean(x), m, tolerance = 0.01)
   expect_equal(stats::sd(x) / mean(x), cv, tolerance = 0.01)
+})
+
+test_that("missing values leave out only that state's observation", {
+  skip_on_cran()
+  skip_if_no_cmdstan()
+  # a is missing at day 2, b at days 4 and 9, and nothing is observed at day 8
+  obs_na <- data.frame(time = c(1, 2, 4, 7, 8, 9), a = c(3.1, NA, 0.9, 0.3, NA, 0.2),
+                       b = c(2.8, 3.9, NA, 5.6, NA, NA))
+  d <- odebox_prepare_data(decay_model(), obs_na, initial_conditions = c(a = 4.6, b = 1.3),
+                           verbose = FALSE)
+  expect_equal(as.numeric(d$ts), c(1, 2, 4, 7, 9))
+  expect_equal(as.integer(d$N_y), c(4L, 3L))
+  expect_equal(rows(d, 1), c(1L, 3L, 4L, 5L))
+  expect_equal(rows(d, 2), c(1L, 2L, 4L))
+  expect_false(anyNA(d$y))
+
+  check_density(
+    list(distribution = "gamma", link = "identity"),
+    list(distribution = "lognormal", link = "log"),
+    function(y, z, s) stats::dgamma(y, shape = 1 / s^2, rate = 1 / (s^2 * z), log = TRUE),
+    function(y, z, s) stats::dlnorm(y, log(z), s, log = TRUE),
+    obs_na
+  )
 })
