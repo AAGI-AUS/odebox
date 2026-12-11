@@ -49,20 +49,14 @@ Where:
 - $\kappa$ = light extinction coefficient (dimensionless)
 - $\mathrm{LAI}$ = green leaf area index (m² of green leaf per m² of ground)
 - $\mathrm{LAR}$ = leaf area ratio, the leaf area per unit of above-ground biomass (m²/g)
-- $g(t)$ = green fraction of the canopy, a decreasing logistic curve: close to 1
-  early in the season and 0.5 at the onset of senescence $t_{\mathrm{sen}}$ (day)
-- $s$ = duration of senescence (day): the smaller $s$, the faster $g(t)$ falls.
-  $g(t)$ goes from 0.73 to 0.27 between $t_{\mathrm{sen}} - s$ and
-  $t_{\mathrm{sen}} + s$
+- $g(t)$ = green fraction of the canopy: a decreasing logistic curve, from 1
+  early in the season to 0 at maturity, so the green LAI falls as the canopy
+  senesces
+- $t_{\mathrm{sen}}$ = day when half of the canopy has senesced (day)
+- $s$ = rate of senescence (day): the smaller $s$, the faster $g(t)$ falls
 
-Senescence reduces the green canopy, not the biomass: as $g(t)$ falls, the
-crop intercepts less light, and biomass levels off at maturity. The model has
-no water, nitrogen or temperature limits to growth, so RUE absorbs them.
-
-$\kappa$ and LAR enter the model only through their product, so the data cannot
-separate them. We fix LAR at 0.008 m²/g, a mid-season value for wheat, and
-estimate $\kappa$. Weekly biomass says little about how fast the canopy
-senesces, so we also fix $s$ at 7 days, and estimate $t_{\mathrm{sen}}$.
+We fix LAR at 0.008 m²/g and $s$ at 7 days, and estimate RUE, $\kappa$ and
+$t_{\mathrm{sen}}$.
 
 # Load required packages
 
@@ -157,7 +151,7 @@ so the state equation below reads like the model.
 A helper sees only its arguments: parameters such as `t_sen`, states and the
 time `t` (here, days after sowing) are passed in from the rate equation. The
 fixed values are written in the equations: $s$ = 7 days in `green` and
-LAR = 0.008 m²/g in `lai` (see the model description).
+LAR = 0.008 m²/g in `lai`.
 
 
 ``` r
@@ -238,7 +232,7 @@ k_param <- odebox_create_parameter(
 
 t_sen_param <- odebox_create_parameter(
   name = "t_sen",
-  definition = "Onset of canopy senescence",
+  definition = "Day when half of the canopy has senesced",
   units = "day",
   prior = "normal(120, 10)",
   constraints = "<lower=80, upper=150>"
