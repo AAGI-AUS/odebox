@@ -36,11 +36,25 @@ driven by forcing data.
   which is required: a prior string when it is estimated, or a number when it
   is known (e.g. `initial = 0` for thermal time at emergence), in which case it
   is fixed and not a parameter. Its bounds are set by `initial_constraints`.
+  An estimated initial state is a parameter named `z0_<state>` (e.g. `z0_W`),
+  in summaries and draws; it was the element `z_init[k]` of a vector.
   `odebox_create_likelihood()` now describes the observations only, and rejects
   unknown fields: `init_error_prior` (which, when omitted, fell back to
   `error_prior`, the prior on the measurement error) is no longer accepted.
   Its `init_distribution` and `init_link` are renamed `initial_distribution`
   and `initial_link`.
+* Argument names are the same across functions:
+  * `odebox_create_model()` takes `states` and `parameters` (were `state` and
+    `parms`), and the model object keeps them under those names.
+  * Forcing data are `forcing_data` everywhere: `odebox_fit()`'s `forcing` is
+    renamed. `forcing` in `odebox_create_model()` stays the list of forcing
+    variables, as `states` and `parameters` are lists of their objects.
+  * The time column is `time` everywhere: `odebox_prepare_data()` and
+    `odebox_render_desolve()` rename `indep_col`. The data are `data`:
+    `odebox_prepare_data()` renames `observations`.
+* The R6 solver classes (`odeboxOdeSolver`, `odeboxStanSolver`,
+  `odeboxSimpleDtSolver`) are no longer exported; use the `odebox_ode_*()`
+  functions.
 * The gamma likelihood now has mean `z` and coefficient of variation `sigma`,
   matching its random-number generator; it used `log(z)` as its shape. The
   probit link now uses `inv_Phi()` (it used the inverse link). The Poisson
@@ -51,14 +65,21 @@ driven by forcing data.
   `signature` and `body`, and `definition` is now written as a comment in the
   Stan code. `odebox_render_desolve()` needs `functions` only for helpers
   written in Stan.
+* `odebox_render_stan()` takes the model, solver and likelihood only, and
+  returns the program that `odebox_fit()` samples. It loses `data_block` and
+  `include_predictions`: the program has no generated quantities, as
+  predictions come from `predict()`.
 * Removed from the exported functions: `odebox_create_solver()`,
-  `odebox_extract_predictions()`, `odebox_transformed_data_block()` and the
+  `odebox_extract_predictions()`, `odebox_prepare_forcing()` (forcing data are
+  passed as a data frame), `odebox_transformed_data_block()` and the
   block renderers `odebox_data_block()`, `odebox_model_block()`,
   `odebox_parameters_block()`, `odebox_render_generated_quantities()`,
   `odebox_render_odefun()` and `odebox_render_transformed_parameters()`. Use
   `odebox_fit()`, or `odebox_render_stan()` for the complete Stan program.
 * `odebox_prepare_data()` gains `solver` and `t0` and loses
-  `include_predictions`.
+  `include_predictions` and `id_cols` (several series in one fit come in a
+  later version). Its data list no longer has the daily grid `N_full`,
+  `ts_full` and `obs_idx`.
 
 ## Bug fixes
 

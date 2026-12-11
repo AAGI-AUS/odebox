@@ -22,54 +22,33 @@
 #'
 #' @param model Model object created with odebox_create_model
 #' @param solver Solver object created with odebox_ode_rk45(), odebox_ode_bdf(), etc.
-#' @param data_block Optional custom data block (uses default if NULL)
-#' @param likelihood Optional likelihood object from odebox_create_likelihood
-#' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
+#' @param likelihood Likelihood object from odebox_create_likelihood
+#' @return A character vector of Stan code lines
 #' @export
-odebox_render_stan <- function(model, solver = NULL, data_block = NULL,
-                               likelihood = NULL, include_predictions = "fitted") {
-
-  if (is.null(model)) {
-    stop("model is required", call. = FALSE)
+odebox_render_stan <- function(model, solver, likelihood) {
+  if (!inherits(model, "odebox_model")) {
+    stop("model must be created with odebox_create_model()", call. = FALSE)
   }
-
-  if (is.null(solver)) {
+  if (missing(solver) || !inherits(solver, "odeboxOdeSolver")) {
     stop("solver is required. Use odebox_ode_rk45(), odebox_ode_bdf(), odebox_ode_adams(), ",
          "odebox_ode_ckrk() or odebox_ode_euler()", call. = FALSE)
   }
-
-  if (!include_predictions %in% c("none", "fitted", "full")) {
-    stop("include_predictions must be one of: 'none', 'fitted', 'full'", call. = FALSE)
+  if (missing(likelihood) || !inherits(likelihood, "odebox_likelihood")) {
+    stop("likelihood is required. Use odebox_create_likelihood()", call. = FALSE)
   }
+  odebox_check_likelihood_states(likelihood, odebox_state_names(model))
 
-  state_names <- vapply(model$state, function(s) s$name, character(1))
-  if (!is.null(likelihood)) {
-    odebox_check_likelihood_states(likelihood, state_names)
-  }
-
-  n_state <- length(model$state)
-
-  if (is.null(data_block)) {
-    data_block <- odebox_data_block(n_state, model = model, include_predictions = include_predictions,
-                                    solver = solver)
-  }
-
-  stan_blocks <- c(
+  c(
     odebox_functions_block(model, solver),
     "",
-    data_block,
+    odebox_data_block(model, solver),
     "",
-    odebox_parameters_block(model$parms, n_state, odebox_init_constraints(model, likelihood),
-                            odebox_init_fixed(model)),
+    odebox_parameters_block(model, odebox_init_constraints(model, likelihood)),
     "",
-    odebox_render_transformed_parameters(model, solver, include_predictions, likelihood),
+    odebox_render_transformed_parameters(model, solver),
     "",
-    odebox_model_block(model$parms, n_state, likelihood, model, include_predictions),
-    "",
-    odebox_render_generated_quantities(n_state, likelihood, include_predictions, state_names)
+    odebox_model_block(model, likelihood)
   )
-
-  stan_blocks
 }
 
 # Stan functions block: user functions, forcing interpolation, ODE function, Euler solver
@@ -167,48 +146,15 @@ odebox_solver_call <- function(model, solver, times) {
          ", rel_tol, abs_tol, max_num_steps, theta", forcing_args, ")")
 }
 
-#' Render transformed parameters block with modern solver
-#'
-#' @param model Model object
-#' @param solver Solver object
-#' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
-#' @noRd
-odebox_render_transformed_parameters <- function(model, solver, include_predictions = "fitted",
-                                                 likelihood = NULL) {
-  init_lines <- odebox_init_assembly(model)
-  n_state <- length(model$state)
-  n_parms <- length(model$parms)
-
-  parm_names <- vapply(model$parms, function(p) p$name, character(1))
-  theta_construction <- paste0("  array[", n_parms, "] real theta = {",
-                               paste(parm_names, collapse = ", "), "};")
-
-  if (include_predictions == "full") {
-    # Solve for the full period and extract the observation times
-    return(c(
-      "transformed parameters {",
-      init_lines,
-      theta_construction,
-      "",
-      "  // Solve ODE for FULL period",
-      paste0("  array[N_full] vector[", n_state, "] sol = ",
-             odebox_solver_call(model, solver, "ts_full"), ";"),
-      "",
-      "  // Extract solutions at observation times",
-      paste0("  array[N, ", n_state, "] real z;"),
-      "  for (i_time in 1:N) {",
-      paste0("    for (i_state in 1:", n_state, ") {"),
-      "      z[i_time, i_state] = sol[obs_idx[i_time]][i_state];",
-      "    }",
-      "  }",
-      "}"
-    ))
-  }
-
+# Transformed parameters: the initial states, the parameter array and the ODE
+# solution at the observation times
+odebox_render_transformed_parameters <- function(model, solver) {
+  n_state <- length(model$states)
+  parm_names <- vapply(model$parameters, function(p) p$name, character(1))
   c(
     "transformed parameters {",
-    init_lines,
-    theta_construction,
+    odebox_init_assembly(model),
+    paste0("  array[", length(parm_names), "] real theta = {", paste(parm_names, collapse = ", "), "};"),
     paste0("  array[N] vector[", n_state, "] sol = ", odebox_solver_call(model, solver, "ts"), ";"),
     paste0("  array[N, ", n_state, "] real z;"),
     "  for (i_time in 1:N) {",
@@ -220,71 +166,6 @@ odebox_render_transformed_parameters <- function(model, solver, include_predicti
   )
 }
 
-#' Render generated quantities block
-#'
-#' @param n_state Number of states
-#' @param likelihood Likelihood object specifying distributions for each state
-#' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
-#' @param state_names Model state names, in model order. Predictions for state
-#'   `i` use the likelihood specified for `state_names[i]`.
-#' @noRd
-odebox_render_generated_quantities <- function(n_state, likelihood = NULL,
-                                               include_predictions = "fitted",
-                                               state_names = names(likelihood$states)) {
-
-  if (include_predictions == "none") {
-    return(c(
-      "generated quantities {",
-      "  // No posterior predictive samples requested",
-      "}"
-    ))
-  }
-
-  if (is.null(likelihood) || is.null(likelihood$states)) {
-    stop("Likelihood object must be provided when include_predictions != 'none'. ",
-         "No fallback behavior available.", call. = FALSE)
-  }
-  if (length(state_names) != n_state) {
-    stop("state_names must have one name per state (", n_state, ")", call. = FALSE)
-  }
-  odebox_check_likelihood_states(likelihood, state_names)
-
-  if (include_predictions == "full") {
-    n_time <- "N_full"
-    state_at <- function(k) paste0("sol[i_time][", k, "]")
-  } else {
-    n_time <- "N"
-    state_at <- function(k) paste0("z[i_time, ", k, "]")
-  }
-
-  gq_lines <- c(
-    "generated quantities {",
-    paste0("  array[", n_state, "] real y_init_rep;"),
-    paste0("  array[", n_time, ", ", n_state, "] real y_rep;",
-           if (include_predictions == "full") "   // Predictions for full period")
-  )
-
-  for (k in seq_len(n_state)) {
-    spec <- likelihood$states[[state_names[k]]]
-    sigma <- paste0("sigma[", k, "]")
-    init_rng <- odebox_rng_call(paste0("z_init[", k, "]"), spec$initial_distribution,
-                                spec$initial_link, sigma)
-    rng <- odebox_rng_call(state_at(k), spec$distribution, spec$link, sigma)
-
-    gq_lines <- c(
-      gq_lines,
-      "",
-      paste0("  // ", state_names[k]),
-      paste0("  y_init_rep[", k, "] = ", init_rng, ";"),
-      paste0("  for (i_time in 1:", n_time, ") {"),
-      paste0("    y_rep[i_time, ", k, "] = ", rng, ";"),
-      "  }"
-    )
-  }
-
-  c(gq_lines, "}")
-}
-
 #' Render the Stan prediction program
 #'
 #' A program with the same parameters as the fitted model, run with
@@ -293,10 +174,10 @@ odebox_render_generated_quantities <- function(n_state, likelihood = NULL,
 #'
 #' @noRd
 odebox_render_predict <- function(model, solver, likelihood) {
-  state_names <- vapply(model$state, function(s) s$name, character(1))
+  state_names <- vapply(model$states, function(s) s$name, character(1))
   odebox_check_likelihood_states(likelihood, state_names)
   n_state <- length(state_names)
-  parm_names <- vapply(model$parms, function(p) p$name, character(1))
+  parm_names <- vapply(model$parameters, function(p) p$name, character(1))
 
   gq <- c(
     "generated quantities {",
@@ -340,12 +221,12 @@ odebox_render_predict <- function(model, solver, likelihood) {
     odebox_forcing_data_decl(model),
     "}",
     "",
-    odebox_parameters_block(model$parms, n_state, odebox_init_constraints(model, likelihood),
-                            odebox_init_fixed(model)),
+    odebox_parameters_block(model, odebox_init_constraints(model, likelihood)),
     "",
-    if (any(odebox_init_fixed(model))) {
-      c("transformed parameters {", odebox_init_assembly(model), "}", "")
-    },
+    "transformed parameters {",
+    odebox_init_assembly(model),
+    "}",
+    "",
     gq,
     "}"
   )
@@ -392,20 +273,20 @@ odebox_stan_r_functions <- list(
 #'   per forcing variable; required when the model has forcing variables.
 #'   Values are interpolated linearly and held constant outside the data range,
 #'   as in the Stan code.
-#' @param indep_col Name of the independent variable column in `forcing_data`
+#' @param time Name of the time column in `forcing_data`
 #' @param functions Named list of R versions of helper functions written in
 #'   Stan (with `signature` and `body` in [odebox_create_function()]). Helpers
 #'   written in R are used as they are and need no entry here; an entry with
 #'   the same name replaces them.
 #' @export
-odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, indep_col = "time",
+odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, time = "time",
                                   functions = list()) {
   if (is.null(name)) {
     name <- paste0(model$name, "_dydt")
   }
 
-  state_names <- vapply(model$state, function(s) s$name, character(1))
-  deps <- odebox_state_dependencies(model$state)
+  state_names <- vapply(model$states, function(s) s$name, character(1))
+  deps <- odebox_state_dependencies(model$states)
 
   helpers <- model$functions %||% list()
   stan_only <- names(helpers)[vapply(helpers, function(f) is.null(f$fun), logical(1))]
@@ -435,13 +316,13 @@ odebox_render_desolve <- function(model, name = NULL, forcing_data = NULL, indep
       stop("The model has forcing variables (", paste(forcing_names, collapse = ", "),
            "): supply them through forcing_data", call. = FALSE)
     }
-    missing_cols <- setdiff(c(indep_col, forcing_names), names(forcing_data))
+    missing_cols <- setdiff(c(time, forcing_names), names(forcing_data))
     if (length(missing_cols) > 0) {
       stop("Columns not found in forcing_data: ", paste(missing_cols, collapse = ", "),
            call. = FALSE)
     }
     env$.forcing <- lapply(stats::setNames(forcing_names, forcing_names), function(f) {
-      stats::approxfun(forcing_data[[indep_col]], forcing_data[[f]], rule = 2, ties = mean)
+      stats::approxfun(forcing_data[[time]], forcing_data[[f]], rule = 2, ties = mean)
     })
     forcing_lines <- paste0("    ", forcing_names, " <- .forcing$", forcing_names, "(t)")
   }

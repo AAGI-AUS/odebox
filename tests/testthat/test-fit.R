@@ -44,7 +44,7 @@ test_that("Lotka-Volterra parameters are recovered from simulated data", {
   fit <- lv_fit()
   expect_s3_class(fit, "odebox_fit")
   s <- summary(fit, probs = c(0.005, 0.995))
-  expect_equal(s$variable, c(names(lv_truth), "z_init[1]", "z_init[2]", "sigma[1]", "sigma[2]"))
+  expect_equal(s$variable, c(names(lv_truth), "z0_u", "z0_v", "sigma[1]", "sigma[2]"))
   expect_true(all(s$rhat < 1.05))
   p <- s[s$variable %in% names(lv_truth), ]
   expect_true(all(p$q0.5 < lv_truth[p$variable] & lv_truth[p$variable] < p$q99.5),
@@ -90,8 +90,8 @@ test_that("predict() gives fitted and full-period predictions", {
   expect_equal(unique(full$year), 0:20)
   expect_equal(full$state, rep(c("u", "v"), each = 21))
   # at t0 the solution is the initial state
-  z_init <- summary(fit, "z_init")$mean
-  expect_equal(full$mean[full$year == 0], z_init, tolerance = 0.05)
+  z0 <- summary(fit, c("z0_u", "z0_v"))$mean
+  expect_equal(full$mean[full$year == 0], z0, tolerance = 0.05)
 
   p_times <- predict(fit, times = c(2.5, 30), seed = 1)
   expect_equal(p_times$year, c(2.5, 30, 2.5, 30))
@@ -107,7 +107,7 @@ test_that("predict() uses new forcing data", {
   days <- 0:60
   weather <- data.frame(day = days, radiation = 15 + 5 * sin(days / 6))
   truth <- c(RUE = 1.5, kappa = 0.5, r = 0.02)
-  f <- odebox_render_desolve(rue_model(), forcing_data = weather, indep_col = "day")
+  f <- odebox_render_desolve(rue_model(), forcing_data = weather, time = "day")
   obs_days <- seq(5, 60, by = 5)
   sol <- deSolve::ode(c(B = 1), c(0, obs_days), f, truth, rtol = 1e-8, atol = 1e-8)[-1, ]
   set.seed(1)
@@ -117,9 +117,9 @@ test_that("predict() uses new forcing data", {
     B = list(distribution = "normal", link = "identity", error_prior = "normal(0, 50)")
   ))
   m <- rue_model()
-  m$state[[1]]$initial <- "normal(1, 1)"
+  m$states[[1]]$initial <- "normal(1, 1)"
   fit <- odebox_fit(m, lik, odebox_ode_euler(0.5), data = biomass, time = "day",
-                    initial_conditions = c(B = 1), forcing = weather, verbose = FALSE,
+                    initial_conditions = c(B = 1), forcing_data = weather, verbose = FALSE,
                     chains = 2, parallel_chains = 2, iter_warmup = 300, iter_sampling = 300,
                     seed = 2, refresh = 0, show_messages = FALSE, show_exceptions = FALSE)
 
@@ -144,20 +144,20 @@ test_that("a fixed initial state is used as given, in the fit and in predictions
   # estimated value, with nothing measured at t0
   m <- odebox_create_model(
     "tt_growth",
-    state = list(
+    states = list(
       odebox_create_state("TT", "Thermal time", "Cd", ~ 15, initial = 0),
       odebox_create_state("B", "Biomass", "g", ~ r * B, initial = "normal(1, 0.5)")
     ),
-    parms = list(odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)", "<lower=0>"))
+    parameters = list(odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)", "<lower=0>"))
   )
   lik <- odebox_create_likelihood(list(
     TT = list(distribution = "normal", link = "identity", error_prior = "normal(0, 5)"),
     B = list(distribution = "lognormal", link = "log", error_prior = "normal(0, 0.5)")
   ))
-  code <- odebox_render_stan(m, odebox_ode_rk45(), likelihood = lik, include_predictions = "none")
-  expect_true("  vector<lower=0>[1] z_init_free; // estimated initial states" %in% code)
+  code <- odebox_render_stan(m, odebox_ode_rk45(), lik)
+  expect_true("  real<lower=0> z0_B; // initial state of B" %in% code)
   expect_true("  z_init[1] = 0; // known" %in% code)
-  expect_false(any(grepl("z_init[1] ~", code, fixed = TRUE)))
+  expect_false(any(grepl("z0_TT", code, fixed = TRUE)))
 
   set.seed(3)
   times <- 1:10
@@ -167,9 +167,9 @@ test_that("a fixed initial state is used as given, in the fit and in predictions
                     parallel_chains = 2, iter_warmup = 400, iter_sampling = 400, seed = 1,
                     refresh = 0, show_messages = FALSE, show_exceptions = FALSE)
   s <- summary(fit)
-  expect_equal(s$mean[s$variable == "z_init[1]"], 0)
+  expect_equal(s$variable, c("r", "z0_B", "sigma[1]", "sigma[2]"))
   expect_equal(s$mean[s$variable == "r"], 0.15, tolerance = 0.1)
-  expect_equal(s$mean[s$variable == "z_init[2]"], 1.2, tolerance = 0.2)
+  expect_equal(s$mean[s$variable == "z0_B"], 1.2, tolerance = 0.2)
 
   pred <- predict(fit, type = "full", ndraws = 100)
   at_t0 <- pred[pred$time == 0 & pred$state == "TT", ]

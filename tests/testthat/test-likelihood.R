@@ -61,19 +61,20 @@ test_that("the likelihood must cover exactly the model's states", {
 test_that("initial states take bounds from initial_constraints, by default positive", {
   lv <- function(cu = NULL, cv = NULL) {
     m <- lv_model()
-    m$state[[1]]$initial_constraints <- cu
-    m$state[[2]]$initial_constraints <- cv
+    m$states[[1]]$initial_constraints <- cu
+    m$states[[2]]$initial_constraints <- cv
     m
   }
   same <- odebox_render_stan(lv(), odebox_ode_rk45(), likelihood = lv_likelihood())
-  expect_true("  vector<lower=0>[2] z_init; // initial state" %in% same)
+  expect_true(all(c("  real<lower=0> z0_u; // initial state of u",
+                    "  real<lower=0> z0_v; // initial state of v") %in% same))
   mixed <- odebox_render_stan(lv("", "<lower=0, upper=100>"), odebox_ode_rk45(),
                               likelihood = lv_likelihood())
-  expect_true(paste0("  vector<lower=[negative_infinity(), 0]', upper=[positive_infinity(), 100]'>[2]",
-                     " z_init; // initial state") %in% mixed)
+  expect_true(all(c("  real z0_u; // initial state of u",
+                    "  real<lower=0, upper=100> z0_v; // initial state of v") %in% mixed))
 
   spec <- list(distribution = "normal", link = "logit", error_prior = "normal(0, 1)")
   unit <- odebox_render_stan(lv(), odebox_ode_rk45(),
                              likelihood = odebox_create_likelihood(list(u = spec, v = spec)))
-  expect_true("  vector<lower=0, upper=1>[2] z_init; // initial state" %in% unit)
+  expect_true("  real<lower=0, upper=1> z0_u; // initial state of u" %in% unit)
 })

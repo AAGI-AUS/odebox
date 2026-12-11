@@ -24,21 +24,20 @@
 #' @param data Data frame with the time column and one column per state. A
 #'   missing value (`NA`) leaves out only that state's observation at that time;
 #'   rows where every state is missing are dropped. Other columns are ignored
-#' @param time Name of the time column in `data` (and in `forcing`)
+#' @param time Name of the time column in `data` (and in `forcing_data`)
 #' @param initial_conditions Optional named numeric vector of values observed
 #'   at `t0`. These are measurements, not the initial state itself: the initial
 #'   state of each state is set by `initial` in [odebox_create_state()]
-#'   (`z_init`), and
-#'   a value given here is an observation of it with the same measurement error
+#'   (`z0_<state>` when estimated), and a value given here is an observation of it with the same measurement error
 #'   as the later observations. Leave a state out (or use `NA`), or leave the
 #'   argument out, when it was not measured at `t0`; its initial state is then
 #'   informed by its prior and the later data
-#' @param forcing Data frame with the time column and one column per forcing
-#'   variable; required when the model has forcing variables
+#' @param forcing_data Data frame with the time column and one column per
+#'   forcing variable; required when the model has forcing variables
 #' @param state_mapping Named character vector mapping model state names to
 #'   columns of `data`, when they differ
 #' @param forcing_mapping Named character vector mapping model forcing names to
-#'   columns of `forcing`, when they differ
+#'   columns of `forcing_data`, when they differ
 #' @param t0 Time of the initial conditions; all observation times must be
 #'   greater than `t0`
 #' @param init Starting values for the sampler, passed to cmdstanr's
@@ -62,13 +61,13 @@
 #' \dontrun{
 #' lv <- odebox_create_model(
 #'   name = "lv",
-#'   state = list(
+#'   states = list(
 #'     odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u,
 #'                         initial = "lognormal(log(30), 1)"),
 #'     odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v,
 #'                         initial = "lognormal(log(5), 1)")
 #'   ),
-#'   parms = list(
+#'   parameters = list(
 #'     odebox_create_parameter("alpha", "Prey growth", "1/year", "normal(1, 0.5)", "<lower=0>"),
 #'     odebox_create_parameter("beta", "Predation", "1/year", "normal(0.05, 0.05)", "<lower=0>"),
 #'     odebox_create_parameter("gamma", "Predator death", "1/year", "normal(1, 0.5)", "<lower=0>"),
@@ -86,7 +85,7 @@
 #' }
 #' @export
 odebox_fit <- function(model, likelihood, solver = odebox_ode_rk45(), data, time = "time",
-                       initial_conditions = NULL, forcing = NULL, state_mapping = NULL,
+                       initial_conditions = NULL, forcing_data = NULL, state_mapping = NULL,
                        forcing_mapping = NULL, t0 = 0, init = NULL, verbose = TRUE, ...) {
   if (!inherits(model, "odebox_model")) {
     stop("model must be created with odebox_create_model()", call. = FALSE)
@@ -100,11 +99,11 @@ odebox_fit <- function(model, likelihood, solver = odebox_ode_rk45(), data, time
   odebox_require_cmdstan()
 
   stan_data <- odebox_prepare_data(
-    model, data, indep_col = time, state_mapping = state_mapping,
-    initial_conditions = initial_conditions, forcing_data = forcing,
+    model, data, time = time, state_mapping = state_mapping,
+    initial_conditions = initial_conditions, forcing_data = forcing_data,
     forcing_mapping = forcing_mapping, solver = solver, t0 = t0, verbose = FALSE
   )
-  code <- odebox_render_stan(model, solver, likelihood = likelihood, include_predictions = "none")
+  code <- odebox_render_stan(model, solver, likelihood)
   stan_model <- odebox_compile(code, verbose)
 
   fit <- stan_model$sample(data = stan_data, init = init, ...)
@@ -117,7 +116,7 @@ odebox_fit <- function(model, likelihood, solver = odebox_ode_rk45(), data, time
       solver = solver,
       stan_data = stan_data,
       data = data,
-      forcing = forcing,
+      forcing_data = forcing_data,
       time = time,
       t0 = t0,
       state_mapping = state_mapping,
@@ -164,20 +163,18 @@ odebox_compile <- function(code, verbose = TRUE) {
   mod
 }
 
-odebox_state_names <- function(model) vapply(model$state, function(s) s$name, character(1))
+odebox_state_names <- function(model) vapply(model$states, function(s) s$name, character(1))
 
 # Variables to summarise: parameters, initial states (fixed ones are
 # constants) and error parameters
 odebox_fit_variables <- function(x) {
-  c(vapply(x$model$parms, function(p) p$name, character(1)), "z_init", "sigma")
+  odebox_sampled_variables(x)
 }
 
 # Parameters of the fitted program, in declaration order, as standalone
 # generated quantities need them
 odebox_sampled_variables <- function(x) {
-  fixed <- odebox_init_fixed(x$model)
-  init <- if (all(!fixed)) "z_init" else if (any(!fixed)) "z_init_free"
-  c(vapply(x$model$parms, function(p) p$name, character(1)), init, "sigma")
+  c(vapply(x$model$parameters, function(p) p$name, character(1)), odebox_init_variables(x$model), "sigma")
 }
 
 #' @export
@@ -190,7 +187,7 @@ print.odebox_fit <- function(x, ...) {
 
   cat("odebox fit of model '", m$name, "'\n", sep = "")
   cat("  States:      ", paste(odebox_state_names(m), collapse = ", "), "\n", sep = "")
-  cat("  Parameters:  ", paste(vapply(m$parms, function(p) p$name, ""), collapse = ", "), "\n",
+  cat("  Parameters:  ", paste(vapply(m$parameters, function(p) p$name, ""), collapse = ", "), "\n",
       sep = "")
   if (odebox_has_forcing(m)) {
     cat("  Forcing:     ", paste(vapply(m$forcing, function(f) f$name, ""), collapse = ", "), "\n",
@@ -215,7 +212,8 @@ print.odebox_fit <- function(x, ...) {
 #'
 #' @param object An `odebox_fit`
 #' @param variables Variables to summarise; by default the model parameters,
-#'   initial states (`z_init`) and error parameters (`sigma`)
+#'   estimated initial states (`z0_<state>`, e.g. `z0_W`) and error
+#'   parameters (`sigma`)
 #' @param probs Probabilities of the posterior quantiles to report
 #' @param ... Unused
 #' @return A [posterior::draws_summary] data frame with one row per variable:
@@ -267,12 +265,12 @@ predict.odebox_fit <- function(object, type = c("fitted", "full"), times = NULL,
   model <- object$model
   t0 <- object$t0
 
-  forcing <- newforcing %||% object$forcing
+  forcing <- newforcing %||% object$forcing_data
   forcing_arrays <- NULL
   if (odebox_has_forcing(model)) {
     forcing_names <- vapply(model$forcing, function(f) f$name, character(1))
     forcing_arrays <- prepare_forcing_arrays(forcing, forcing_names, object$forcing_mapping,
-                                             object$time, NULL)
+                                             object$time)
   } else if (!is.null(newforcing)) {
     stop("newforcing was given but the model has no forcing variables", call. = FALSE)
   }
@@ -386,7 +384,7 @@ plot.odebox_fit <- function(x, type = "full", interval = 0.9, ...) {
     stop("plot() needs the ggplot2 package", call. = FALSE)
   }
   state_names <- odebox_state_names(x$model)
-  labels <- paste0(vapply(x$model$state, function(s) s$definition, character(1)),
+  labels <- paste0(vapply(x$model$states, function(s) s$definition, character(1)),
                    " (", state_names, ")")
   pred <- predict(x, type = type, interval = interval, ...)
   names(pred)[names(pred) == x$time] <- "time"

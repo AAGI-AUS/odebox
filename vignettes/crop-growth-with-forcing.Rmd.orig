@@ -168,7 +168,7 @@ radiation_plot / biomass_plot
 ## Define the forcing variable
 
 The forcing is declared by name. Its values are passed to `odebox_fit()` as a
-data frame; between the daily values, odebox interpolates linearly.
+data frame, `forcing_data`; between the daily values, odebox interpolates linearly.
 
 ```{r define-forcing}
 radiation_forcing <- odebox_create_forcing(
@@ -258,8 +258,8 @@ the names are the function names used in the equations.
 ```{r create-wheat-model}
 wheat_model <- odebox_create_model(
   name = "wheat_rue_forcing",
-  state = list(biomass_state),
-  parms = list(RUE_param, k_param, t_sen_param),
+  states = list(biomass_state),
+  parameters = list(RUE_param, k_param, t_sen_param),
   forcing = list(radiation_forcing),
   functions = list(green = green, lai = lai, f_int = f_int)
 )
@@ -303,7 +303,7 @@ wheat_fit <- odebox_fit(
   time = "day",
   initial_conditions = c(B = 15),
   state_mapping = c(B = "biomass"),
-  forcing = radiation_data,
+  forcing_data = radiation_data,
   t0 = 1,
   chains = 4,
   parallel_chains = 4,

@@ -160,7 +160,7 @@ radiation_plot / biomass_plot
 ## Define the forcing variable
 
 The forcing is declared by name. Its values are passed to `odebox_fit()` as a
-data frame; between the daily values, odebox interpolates linearly.
+data frame, `forcing_data`; between the daily values, odebox interpolates linearly.
 
 
 ``` r
@@ -259,8 +259,8 @@ the names are the function names used in the equations.
 ``` r
 wheat_model <- odebox_create_model(
   name = "wheat_rue_forcing",
-  state = list(biomass_state),
-  parms = list(RUE_param, k_param, t_sen_param),
+  states = list(biomass_state),
+  parameters = list(RUE_param, k_param, t_sen_param),
   forcing = list(radiation_forcing),
   functions = list(green = green, lai = lai, f_int = f_int)
 )
@@ -306,7 +306,7 @@ wheat_fit <- odebox_fit(
   time = "day",
   initial_conditions = c(B = 15),
   state_mapping = c(B = "biomass"),
-  forcing = radiation_data,
+  forcing_data = radiation_data,
   t0 = 1,
   chains = 4,
   parallel_chains = 4,
@@ -330,13 +330,13 @@ wheat_fit
 #>   Diagnostics: 0 divergent transitions, max R-hat 1
 #> 
 #> # A tibble: 5 × 8
-#>   variable      mean     sd       q5      q95  rhat ess_bulk ess_tail
-#>   <chr>        <dbl>  <dbl>    <dbl>    <dbl> <dbl>    <dbl>    <dbl>
-#> 1 RUE         1.10   0.110    0.936    1.30    1.00    1369.    1869.
-#> 2 kappa       0.456  0.0558   0.366    0.550   1.00    1381.    1803.
-#> 3 t_sen     125.     3.40   120.     131.      1.00    1538.    1269.
-#> 4 z_init[1]  14.7    0.597   13.7     15.7     1.00    2044.    1881.
-#> 5 sigma[1]    0.0705 0.0127   0.0527   0.0942  1.00    1645.    1761.
+#>   variable     mean     sd       q5      q95  rhat ess_bulk ess_tail
+#>   <chr>       <dbl>  <dbl>    <dbl>    <dbl> <dbl>    <dbl>    <dbl>
+#> 1 RUE        1.10   0.110    0.936    1.30    1.00    1369.    1869.
+#> 2 kappa      0.456  0.0558   0.366    0.550   1.00    1381.    1803.
+#> 3 t_sen    125.     3.40   120.     131.      1.00    1538.    1269.
+#> 4 z0_B      14.7    0.597   13.7     15.7     1.00    2044.    1881.
+#> 5 sigma[1]   0.0705 0.0127   0.0527   0.0942  1.00    1645.    1761.
 ```
 
 

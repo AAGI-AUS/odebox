@@ -22,9 +22,9 @@ odebox_function_reserved <- c("t", "z", "theta", "dzdt", "forcing_times", "forci
 
 # Names declared at the top level of the generated Stan program
 odebox_program_reserved <- c(
-  "N", "ts", "t0", "y", "y_init", "y_init_obs", "N_y", "y_idx", "N_full", "ts_full", "obs_idx", "N_forcing",
+  "N", "ts", "t0", "y", "y_init", "y_init_obs", "N_y", "y_idx", "N_forcing",
   "N_forcing_vars", "forcing_times", "forcing_data", "z_init", "sigma", "theta",
-  "sol", "z", "y_rep", "y_init_rep", "i_time", "i_state",
+  "sol", "z", "i_time", "i_state",
   "rel_tol", "abs_tol", "max_num_steps", "dt",
   "N_pred", "ts_pred", "z_pred", "y_pred", "y0_pred"
 )
@@ -55,7 +55,7 @@ odebox_check_name <- function(name, what, reserved = odebox_function_reserved) {
 #'   when it is known, e.g. `initial = 0` for thermal time at emergence: the
 #'   solution then starts exactly there, and it needs no prior. A Stan prior
 #'   string when it is estimated, e.g. `initial = "normal(0.01, 0.01)"`: it is
-#'   then a parameter (`z_init` in summaries) with that prior, informed by the
+#'   then a parameter named `z0_<name>` (e.g. `z0_W` in summaries) with that prior, informed by the
 #'   later observations and, if given, by a value measured at `t0`.
 #' @param initial_constraints Bounds of an estimated initial state, written like
 #'   a parameter's constraints, e.g. `"<lower=0>"`, or `""` for a state that can
@@ -151,9 +151,9 @@ odebox_check_uniform_bounds <- function(name, prior, constraints) {
 #'
 #' @param name Name of the model, used as the name of the ODE function in the
 #'   Stan code (a valid Stan identifier)
-#' @param state List of state variables (from [odebox_create_state()]), in the
-#'   order of the state vector
-#' @param parms List of parameters (from [odebox_create_parameter()])
+#' @param states List of state variables (from [odebox_create_state()]), in
+#'   the order of the state vector
+#' @param parameters List of parameters (from [odebox_create_parameter()])
 #' @param forcing Optional list of forcing variables (from
 #'   [odebox_create_forcing()])
 #' @param functions Optional named list of helper functions that rate
@@ -162,10 +162,10 @@ odebox_check_uniform_bounds <- function(name, prior, constraints) {
 #'   `list(lai = function(B, sla) sla * B)`. See [odebox_create_function()]
 #'   for what R code can be translated.
 #' @export
-odebox_create_model <- function(name, state, parms, forcing = NULL, functions = NULL) {
+odebox_create_model <- function(name, states, parameters, forcing = NULL, functions = NULL) {
   odebox_check_name(name, "Model", reserved = union(odebox_function_reserved, odebox_program_reserved))
-  state <- odebox_check_components(state, "state", "odebox_state", "odebox_create_state")
-  parms <- odebox_check_components(parms, "parms", "odebox_parameter", "odebox_create_parameter")
+  state <- odebox_check_components(states, "states", "odebox_state", "odebox_create_state")
+  parms <- odebox_check_components(parameters, "parameters", "odebox_parameter", "odebox_create_parameter")
   forcing <- odebox_check_components(forcing, "forcing", "odebox_forcing", "odebox_create_forcing")
   functions <- odebox_prepare_functions(functions)
 
@@ -186,11 +186,17 @@ odebox_create_model <- function(name, state, parms, forcing = NULL, functions = 
     stop("Names in a model must be distinct; used more than once: ", paste(uses, collapse = "; "),
          ".", call. = FALSE)
   }
+  # Estimated initial states are named z0_<state> in the Stan code
+  z0 <- intersect(paste0("z0_", all_names[names(all_names) == "a state"]), all_names)
+  if (length(z0) > 0) {
+    stop("'", z0[1], "' is the name of the initial state of ", sub("^z0_", "", z0[1]),
+         " in the Stan code; choose another name.", call. = FALSE)
+  }
 
   structure(list(
     name = name,
-    state = state,
-    parms = parms,
+    states = state,
+    parameters = parms,
     forcing = forcing,
     functions = functions
   ), class = "odebox_model")
@@ -381,8 +387,8 @@ odebox_topological_sort <- function(dependencies) {
 #' @param model Model object from odebox_create_model
 #' @noRd
 odebox_render_odefun <- function(model) {
-  state <- model$state
-  parms <- model$parms
+  state <- model$states
+  parms <- model$parameters
   forcing <- model$forcing
   state_names <- vapply(state, function(s) s$name, character(1))
   parm_names <- vapply(parms, function(p) p$name, character(1))
@@ -443,49 +449,23 @@ odebox_has_forcing <- function(model) {
   !is.null(model$forcing) && length(model$forcing) > 0
 }
 
-#' Generate Stan data block for ODE models (modern syntax)
-#'
-#' @param n_state Number of states
-#' @param n_obs Number of observations per time point
-#' @param model Model object (to check for forcing variables)
-#' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
-#' @param solver Solver object; its settings are declared as data
-#' @noRd
-odebox_data_block <- function(n_state, n_obs = NULL, model = NULL, include_predictions = "fitted",
-                              solver = NULL) {
-  if (is.null(n_obs)) n_obs <- n_state
-
-  obs_data <- c(
+# Stan data block: observation times and values, solver settings, forcing
+odebox_data_block <- function(model, solver = NULL) {
+  n_state <- length(model$states)
+  c(
+    "data {",
+    "  int<lower=0> N; // number of time points",
+    "  array[N] real ts; // time points",
     "  real t0; // time of the initial conditions",
-    paste0("  array[", n_obs, "] real y_init; // observations at t0 (0 where not measured)"),
-    paste0("  array[", n_obs, "] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0"),
-    paste0("  array[N, ", n_obs, "] real y; // observed data (0 where missing)"),
-    paste0("  array[", n_obs, "] int<lower=0, upper=N> N_y; // observed values per state"),
-    paste0("  array[N, ", n_obs, "] int<lower=0, upper=N> y_idx; // rows observed for each state")
+    paste0("  array[", n_state, "] real y_init; // observations at t0 (0 where not measured)"),
+    paste0("  array[", n_state, "] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0"),
+    paste0("  array[N, ", n_state, "] real y; // observed data (0 where missing)"),
+    paste0("  array[", n_state, "] int<lower=0, upper=N> N_y; // observed values per state"),
+    paste0("  array[N, ", n_state, "] int<lower=0, upper=N> y_idx; // rows observed for each state"),
+    odebox_solver_data_decl(solver),
+    odebox_forcing_data_decl(model),
+    "}"
   )
-
-  if (include_predictions == "full") {
-    base_data <- c(
-      "data {",
-      "  // Full period for ODE solution and predictions",
-      "  int<lower=0> N_full; // total time points",
-      "  array[N_full] real ts_full; // full time sequence",
-      "  // Observations (subset of full period)",
-      "  int<lower=0> N; // number of observations",
-      "  array[N] real ts; // observation time points",
-      "  array[N] int<lower=1, upper=N_full> obs_idx; // position of each observation in ts_full",
-      obs_data
-    )
-  } else {
-    base_data <- c(
-      "data {",
-      "  int<lower=0> N; // number of time points",
-      "  array[N] real ts; // time points",
-      obs_data
-    )
-  }
-
-  c(base_data, odebox_solver_data_decl(solver), odebox_forcing_data_decl(model), "}")
 }
 
 # Data declarations for the solver settings
@@ -518,69 +498,51 @@ odebox_forcing_data_decl <- function(model) {
   )
 }
 
-#' Generate Stan parameters block for ODE models (modern syntax)
-#'
-#' @param parms List of parameters
-#' @param n_state Number of states
-#' @param init_constraints Constraint string of each state's initial value
-#' @noRd
-odebox_parameters_block <- function(parms, n_state, init_constraints = rep("<lower=0>", n_state),
-                                    init_fixed = rep(FALSE, n_state)) {
-  param_declarations <- vapply(parms, function(p) {
-    paste0("  real", p$constraints, " ", p$name, ";")
-  }, character(1))
-  free <- !init_fixed
-  init_declaration <- if (all(free)) {
-    paste0("  vector", odebox_vector_bounds(init_constraints), "[", n_state,
-           "] z_init; // initial state")
-  } else if (any(free)) {
-    paste0("  vector", odebox_vector_bounds(init_constraints[free]), "[", sum(free),
-           "] z_init_free; // estimated initial states")
-  }
-
+# Stan parameters block: the model parameters, one initial state z0_<state>
+# per state with an estimated initial value, and the measurement errors
+odebox_parameters_block <- function(model, init_constraints) {
+  fixed <- odebox_init_fixed(model)
+  state_names <- odebox_state_names(model)
   c(
     "parameters {",
-    param_declarations,
-    init_declaration,
-    paste0("  array[", n_state, "] real<lower=0> sigma; // measurement errors"),
+    vapply(model$parameters, function(p) paste0("  real", p$constraints, " ", p$name, ";"), character(1)),
+    paste0("  real", init_constraints[!fixed], " z0_", state_names[!fixed],
+           "; // initial state of ", state_names[!fixed]),
+    paste0("  array[", length(state_names), "] real<lower=0> sigma; // measurement errors"),
     "}"
   )
 }
 
 # Which initial states are fixed at a known value, in model state order
 odebox_init_fixed <- function(model) {
-  vapply(model$state, function(s) isTRUE(s$initial_fixed), logical(1))
+  vapply(model$states, function(s) isTRUE(s$initial_fixed), logical(1))
 }
 
-# When some initial states are fixed, z_init is assembled from the estimated
-# ones (z_init_free) and the known values; otherwise it is a parameter itself
+# Names of the estimated initial states, as declared in the Stan program
+odebox_init_variables <- function(model) {
+  paste0("z0_", odebox_state_names(model)[!odebox_init_fixed(model)])
+}
+
+# The vector of initial states passed to the solver: the estimated z0_<state>
+# and the known values
 odebox_init_assembly <- function(model, indent = "  ") {
-  fixed <- odebox_init_fixed(model)
-  if (!any(fixed)) return(character(0))
-  n_state <- length(fixed)
-  j <- cumsum(!fixed)
+  n_state <- length(model$states)
   lines <- paste0(indent, "vector[", n_state, "] z_init; // initial states")
   for (k in seq_len(n_state)) {
-    value <- if (fixed[k]) {
-      v <- model$state[[k]]$initial
-      paste0(as.character(signif(v, 15)), "; // known")
+    s <- model$states[[k]]
+    value <- if (s$initial_fixed) {
+      paste0(as.character(signif(s$initial, 15)), "; // known")
     } else {
-      paste0("z_init_free[", j[k], "];")
+      paste0("z0_", s$name, ";")
     }
     lines <- c(lines, paste0(indent, "z_init[", k, "] = ", value))
   }
   lines
 }
 
-#' Generate Stan model block for ODE models
-#'
-#' @param parms List of parameters
-#' @param n_state Number of states
-#' @param likelihood Optional odebox_likelihood object
-#' @param model Model object (needed for state names)
-#' @param include_predictions Character string specifying prediction type: "none", "fitted", or "full"
-#' @noRd
-odebox_model_block <- function(parms, n_state, likelihood = NULL, model = NULL, include_predictions = "fitted") {
+# Stan model block: priors, then the likelihood of each state
+odebox_model_block <- function(model, likelihood) {
+  parms <- model$parameters
   prior_lines <- vapply(parms, function(p) {
     paste0("  ", p$name, " ~ ", p$prior, ";")
   }, character(1))
@@ -607,11 +569,11 @@ odebox_model_block <- function(parms, n_state, likelihood = NULL, model = NULL, 
 #' @param model Model object containing states
 #' @noRd
 generate_state_likelihood_code <- function(likelihood, model) {
-  if (is.null(model) || is.null(model$state)) {
+  if (is.null(model) || is.null(model$states)) {
     stop("Model object with states is required for state-specific likelihood", call. = FALSE)
   }
 
-  state_names <- vapply(model$state, function(s) s$name, character(1))
+  state_names <- vapply(model$states, function(s) s$name, character(1))
   odebox_check_likelihood_states(likelihood, state_names)
   specs <- likelihood$states[state_names]
   i <- seq_along(state_names)
@@ -627,8 +589,8 @@ generate_state_likelihood_code <- function(likelihood, model) {
     rows <- paste0("y_idx[1:N_y[", k, "], ", k, "]")
     init_lines <- c(
       init_lines,
-      if (!model$state[[k]]$initial_fixed) {
-        paste0("  z_init[", k, "] ~ ", model$state[[k]]$initial, ";")
+      if (!model$states[[k]]$initial_fixed) {
+        paste0("  z0_", state_names[k], " ~ ", model$states[[k]]$initial, ";")
       },
       paste0("  if (y_init_obs[", k, "]) ",
              odebox_lik_statement(paste0("y_init[", k, "]"), paste0("z_init[", k, "]"),
@@ -649,7 +611,7 @@ generate_state_likelihood_code <- function(likelihood, model) {
 # Bounds of each initial state: the state's initial_constraints, or by default
 # positive, and between 0 and 1 when a logit or probit link needs it
 odebox_init_constraints <- function(model, likelihood = NULL) {
-  vapply(model$state, function(s) {
+  vapply(model$states, function(s) {
     if (!is.null(s$initial_constraints)) return(s$initial_constraints)
     spec <- likelihood$states[[s$name]]
     unit_interval <- any(c(spec$link, spec$initial_link) %in% c("logit", "probit"))
@@ -681,25 +643,4 @@ odebox_parse_init_constraints <- function(constraints, state_name) {
   }
   if (out[["lower"]] >= out[["upper"]]) bad()
   out
-}
-
-# Stan bounds for a vector whose elements may have different constraints: the
-# common constraint when all agree, otherwise vector bounds with infinities
-# where an element is unbounded
-odebox_vector_bounds <- function(constraints) {
-  normalised <- gsub("\\s", "", constraints)
-  if (length(unique(normalised)) == 1) return(constraints[1])
-  bounds <- vapply(seq_along(constraints), function(k) {
-    odebox_parse_init_constraints(constraints[k], k)
-  }, numeric(2))
-  literal <- function(x) {
-    paste0("[", paste(ifelse(is.infinite(x), ifelse(x > 0, "positive_infinity()",
-                                                      "negative_infinity()"),
-                             as.character(signif(x, 15))), collapse = ", "), "]'")
-  }
-  parts <- c(
-    if (any(is.finite(bounds["lower", ]))) paste0("lower=", literal(bounds["lower", ])),
-    if (any(is.finite(bounds["upper", ]))) paste0("upper=", literal(bounds["upper", ]))
-  )
-  if (length(parts) == 0) "" else paste0("<", paste(parts, collapse = ", "), ">")
 }

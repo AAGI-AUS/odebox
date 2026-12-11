@@ -6,13 +6,12 @@
 \usage{
 odebox_prepare_data(
   model,
-  observations,
-  indep_col = "time",
+  data,
+  time = "time",
   state_mapping = NULL,
   initial_conditions = NULL,
   forcing_data = NULL,
   forcing_mapping = NULL,
-  id_cols = NULL,
   solver = NULL,
   t0 = 0,
   verbose = TRUE
@@ -21,22 +20,22 @@ odebox_prepare_data(
 \arguments{
 \item{model}{odebox model object (to extract state and forcing variable names)}
 
-\item{observations}{Tibble with independent variable and state variable observations}
+\item{data}{Data frame with the time column and one column per state. A
+missing value (\code{NA}) leaves out only that state's observation at that time}
 
-\item{indep_col}{Name of independent variable column (default: "time")}
+\item{time}{Name of the time column in \code{data} (and in \code{forcing_data})}
 
-\item{state_mapping}{Named vector mapping model state names to observation columns
-If NULL, assumes column names match model state names}
+\item{state_mapping}{Named character vector mapping model state names to
+columns of \code{data}, when they differ}
 
 \item{initial_conditions}{Optional named numeric vector of values observed at
 \code{t0}. States left out or \code{NA} were not measured at \code{t0}}
 
-\item{forcing_data}{Optional tibble with independent variable and forcing variables}
+\item{forcing_data}{Data frame with the time column and one column per
+forcing variable; required when the model has forcing variables}
 
-\item{forcing_mapping}{Named vector mapping model forcing names to forcing_data columns
-If NULL, assumes column names match model forcing names}
-
-\item{id_cols}{Character vector of ID columns to group by (for multi-series data)}
+\item{forcing_mapping}{Named character vector mapping model forcing names to
+columns of \code{forcing_data}, when they differ}
 
 \item{solver}{Optional solver object; its settings (\code{dt}, or \code{rel_tol},
 \code{abs_tol} and \code{max_num_steps}) are added to the data list, as the

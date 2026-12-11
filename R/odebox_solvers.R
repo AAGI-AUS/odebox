@@ -21,7 +21,8 @@ NULL
 #' @field name Character. The name of the solver
 #' @field type Character. The type of the solver
 #' 
-#' @export
+#' @keywords internal
+#' @noRd
 odeboxOdeSolver <- R6::R6Class("odeboxOdeSolver",
   public = list(
     name = NULL,
@@ -54,7 +55,8 @@ odeboxOdeSolver <- R6::R6Class("odeboxOdeSolver",
 #' @field abs_tol Numeric. Absolute tolerance for the solver
 #' @field max_num_steps Numeric. Maximum number of steps for the solver
 #' 
-#' @export
+#' @keywords internal
+#' @noRd
 odeboxStanSolver <- R6::R6Class("odeboxStanSolver",
   inherit = odeboxOdeSolver,
   public = list(
@@ -106,7 +108,8 @@ odeboxStanSolver <- R6::R6Class("odeboxStanSolver",
 #' 
 #' @field dt Numeric. Fixed time step for the solver
 #' 
-#' @export
+#' @keywords internal
+#' @noRd
 odeboxSimpleDtSolver <- R6::R6Class("odeboxSimpleDtSolver",
   inherit = odeboxOdeSolver,
   public = list(

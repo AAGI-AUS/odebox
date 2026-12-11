@@ -93,7 +93,7 @@ defined in the next step.
 An ODE also needs a starting point: the state at a starting time `t0`, from
 which the solver follows the curve forward. We start at planting, day 0, so the
 curve covers the whole season, including the two weeks before the first sample.
-Nothing was measured at planting, so the leaf weight on that day, `z_init`, is
+Nothing was measured at planting, so the leaf weight on that day, `z0_W`, is
 estimated like the parameters, and `initial` gives its prior. It must be small
 but positive: a logistic curve that starts at exactly 0 stays at 0. We use a
 normal prior centred on 0.01 g with a standard deviation of 0.01 g. Initial
@@ -147,8 +147,8 @@ The model combines the state and the parameters.
 ```{r model}
 soy_model <- odebox_create_model(
   name = "logistic",
-  state = list(weight_state),
-  parms = list(rate, capacity)
+  states = list(weight_state),
+  parameters = list(rate, capacity)
 )
 ```
 
@@ -193,7 +193,7 @@ fit
 
 The printout reports the sampler diagnostics (no divergent transitions and
 R-hat values of 1 mean the chains agree) and the posterior of each quantity,
-with a 90% credible interval (`q5` to `q95`). `z_init` is the leaf weight
+with a 90% credible interval (`q5` to `q95`). `z0_W` is the leaf weight
 at planting and `sigma` the measurement error (g). `summary(fit)` returns
 the same table as a data frame.
 
@@ -216,9 +216,9 @@ predict(fit, times = c(7, 77, 84, 91))
 ## What the data say about the start
 
 ```{r start-numbers, include = FALSE}
-w0 <- summary(fit, variables = "z_init[1]")
-draws_start <- posterior::as_draws_df(fit$fit$draws(c("r", "z_init[1]")))
-trade_off <- cor(log(draws_start$`z_init[1]`), draws_start$r)
+w0 <- summary(fit, variables = "z0_W")
+draws_start <- posterior::as_draws_df(fit$fit$draws(c("r", "z0_W")))
+trade_off <- cor(log(draws_start$z0_W), draws_start$r)
 ```
 
 The weight at planting is estimated at `r signif(w0$mean, 2)` g (90% interval
@@ -303,7 +303,7 @@ solves the ODE numerically. The parameters match one to one:
 * `Asym` is the capacity $K$;
 * `1 / scal` is the growth rate $r$;
 * `xmid` is the day when the leaf weight reaches half the capacity, $K/2$. odebox
-  fixes the curve instead by its starting weight at planting, `z_init`.
+  fixes the curve instead by its starting weight at planting, `z0_W`.
 
 Both methods therefore fit three curve parameters to the same ten samples of
 each plot, and treat every sample the same way.
@@ -390,7 +390,7 @@ data pin a parameter down, its posterior is narrow and symmetric, and the
 average sits on the best fit. When they do not, the posterior is skewed, and the
 average moves away from the best fit. The largest difference outside plot
 `1988P6` is in plot `r worst`, which also has one of the widest intervals for
-$K$. odebox also estimates `sigma` and `z_init` along with $r$ and $K$, and
+$K$. odebox also estimates `sigma` and `z0_W` along with $r$ and $K$, and
 averages over their uncertainty.
 
 ## Where the data cannot decide

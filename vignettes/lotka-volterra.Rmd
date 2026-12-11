@@ -129,8 +129,8 @@ lv_params <- list(alpha_param, beta_param, gamma_param, delta_param)
 # Assemble the Lotka-Volterra model object
 lv_model <- odebox_create_model(
   name = "dz_dt",
-  state = lv_states,
-  parms = lv_params
+  states = lv_states,
+  parameters = lv_params
 )
 ```
 
@@ -204,8 +204,8 @@ fit <- odebox_fit(
   state_mapping = c(u = "Hare", v = "Lynx"),
   chains = 4,
   parallel_chains = 4,
-  iter_warmup = 500,
-  iter_sampling = 500,
+  iter_warmup = 1000,
+  iter_sampling = 1000,
   seed = 123,
   refresh = 0,
   show_messages = FALSE,
@@ -218,24 +218,24 @@ fit
 #>   Parameters:  alpha, beta, gamma, delta
 #>   Solver:      ode_rk45(rel_tol=1e-06, abs_tol=1e-08, max_num_steps=1000)
 #>   Data:        20 observation times after t0 = 0
-#>   Sampling:    4 chains, 2000 draws
-#>   Diagnostics: 0 divergent transitions, max R-hat 1.01
+#>   Sampling:    4 chains, 4000 draws
+#>   Diagnostics: 0 divergent transitions, max R-hat 1
 #> 
 #> # A tibble: 8 × 8
-#>   variable     mean      sd      q5     q95  rhat ess_bulk ess_tail
-#>   <chr>       <dbl>   <dbl>   <dbl>   <dbl> <dbl>    <dbl>    <dbl>
-#> 1 alpha      0.551  0.0634   0.451   0.662  1.00      585.     797.
-#> 2 beta       0.0279 0.00414  0.0217  0.0353 1.00      629.     773.
-#> 3 gamma      0.795  0.0880   0.659   0.953  1.00      577.     725.
-#> 4 delta      0.0239 0.00344  0.0189  0.0300 1.01      602.     672.
-#> 5 z_init[1] 33.9    2.97    29.3    39.0    1.00     1237.    1207.
-#> 6 z_init[2]  5.97   0.548    5.12    6.91   1.00     1264.    1096.
-#> 7 sigma[1]   0.248  0.0452   0.187   0.332  0.999    1492.    1322.
-#> 8 sigma[2]   0.251  0.0448   0.187   0.336  1.00     1285.     948.
+#>   variable    mean      sd      q5     q95  rhat ess_bulk ess_tail
+#>   <chr>      <dbl>   <dbl>   <dbl>   <dbl> <dbl>    <dbl>    <dbl>
+#> 1 alpha     0.547  0.0622   0.453   0.655  1.00     1033.    1591.
+#> 2 beta      0.0277 0.00413  0.0216  0.0349 1.00     1128.    1688.
+#> 3 gamma     0.798  0.0877   0.662   0.952  1.00     1011.    1470.
+#> 4 delta     0.0240 0.00342  0.0188  0.0300 1.00     1098.    1576.
+#> 5 z0_u     34.1    2.90    29.7    39.2    1.00     2976.    2465.
+#> 6 z0_v      5.94   0.528    5.12    6.83   1.00     1876.    2229.
+#> 7 sigma[1]  0.249  0.0435   0.191   0.330  1.000    3052.    2324.
+#> 8 sigma[2]  0.251  0.0444   0.189   0.333  1.00     2997.    2040.
 ```
 
 The printout gives the model, solver and data, the sampler diagnostics, and a
-posterior summary of the parameters, initial states (`z_init`) and observation
+posterior summary of the parameters, initial states (`z0_u`, `z0_v`) and observation
 errors (`sigma`). `summary(fit)` returns the same table as a data frame.
 
 ## Diagnostics
@@ -299,12 +299,12 @@ plot(fit, interval = 0.9, times = seq(0.1, 20, by = 0.1)) +
 predictions <- predict(fit, type = "full", interval = 0.9)
 head(predictions)
 #>   Year state     mean    lower    upper pred_lower pred_upper
-#> 1    0     u 33.92374 29.31186 38.95639   21.59154   51.25388
-#> 2    1     u 49.26605 42.42450 57.22247   31.61480   76.99479
-#> 3    2     u 65.79206 55.81883 77.36066   42.99364  102.83216
-#> 4    3     u 65.78018 55.16373 78.08667   41.96000   99.63607
-#> 5    4     u 38.61023 32.26302 45.81042   24.23835   60.74254
-#> 6    5     u 19.31132 16.56744 22.47185   12.53505   29.36378
+#> 1    0     u 34.10679 29.70247 39.23957   21.89378   52.40120
+#> 2    1     u 49.44284 42.72161 57.06264   31.80871   75.59339
+#> 3    2     u 65.87289 55.68757 76.78510   43.15967  103.32249
+#> 4    3     u 65.66669 55.16025 77.50449   41.21602  100.91963
+#> 5    4     u 38.48898 32.14957 45.64392   24.01778   59.65965
+#> 6    5     u 19.29295 16.48555 22.35519   12.33572   29.78501
 
 # A finer grid, e.g. for smooth curves
 fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
@@ -356,11 +356,15 @@ odebox_stancode(fit)
 #>   real<lower=0> beta;
 #>   real<lower=0> gamma;
 #>   real<lower=0, upper=1> delta;
-#>   vector<lower=0>[2] z_init; // initial state
+#>   real<lower=0> z0_u; // initial state of u
+#>   real<lower=0> z0_v; // initial state of v
 #>   array[2] real<lower=0> sigma; // measurement errors
 #> }
 #> 
 #> transformed parameters {
+#>   vector[2] z_init; // initial states
+#>   z_init[1] = z0_u;
+#>   z_init[2] = z0_v;
 #>   array[4] real theta = {alpha, beta, gamma, delta};
 #>   array[N] vector[2] sol = ode_rk45_tol(dz_dt, z_init, t0, ts, rel_tol, abs_tol, max_num_steps, theta);
 #>   array[N, 2] real z;
@@ -383,18 +387,14 @@ odebox_stancode(fit)
 #>   sigma[2] ~ lognormal(-1, 1);
 #> 
 #>   // Initial condition priors and likelihood
-#>   z_init[1] ~ lognormal(log(10), 1);
+#>   z0_u ~ lognormal(log(10), 1);
 #>   if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
-#>   z_init[2] ~ lognormal(log(10), 1);
+#>   z0_v ~ lognormal(log(10), 1);
 #>   if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
 #> 
 #>   // Observation likelihood
 #>   y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
 #>   y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma[2]);
-#> }
-#> 
-#> generated quantities {
-#>   // No posterior predictive samples requested
 #> }
 ```
 
@@ -448,15 +448,12 @@ list and samples with cmdstanr. Each step is also available on its own, for
 when you want to read or edit the Stan code, run it with other tools, or keep
 the `.stan` file with an analysis.
 
-`odebox_render_stan()` returns the Stan program, which we write to a file.
-`include_predictions = "none"` leaves out the generated quantities, as
-`odebox_fit()` does; `"fitted"` or `"full"` add predictions at the observation
-times or on a daily grid.
+`odebox_render_stan()` returns the Stan program that `odebox_fit()` samples,
+which we write to a file.
 
 
 ``` r
-stan_code <- odebox_render_stan(lv_model, rk45_solver, likelihood = lv_likelihood,
-                                include_predictions = "none")
+stan_code <- odebox_render_stan(lv_model, rk45_solver, lv_likelihood)
 stan_file <- file.path(tempdir(), "lotka_volterra.stan")
 writeLines(stan_code, stan_file)
 ```
@@ -468,17 +465,16 @@ as the solver's settings are passed to Stan as data.
 ``` r
 stan_data <- odebox_prepare_data(
   lv_model, lv_observations,
-  indep_col = "Year",
+  time = "Year",
   state_mapping = c(u = "Hare", v = "Lynx"),
   initial_conditions = lv_initial_conditions,
   solver = rk45_solver,
   verbose = FALSE
 )
 names(stan_data)
-#>  [1] "N_full"        "ts_full"       "N"             "ts"           
-#>  [5] "obs_idx"       "t0"            "y_init"        "y_init_obs"   
-#>  [9] "y"             "N_y"           "y_idx"         "rel_tol"      
-#> [13] "abs_tol"       "max_num_steps"
+#>  [1] "N"             "ts"            "t0"            "y_init"       
+#>  [5] "y_init_obs"    "y"             "N_y"           "y_idx"        
+#>  [9] "rel_tol"       "abs_tol"       "max_num_steps"
 ```
 
 The file and the data then work with cmdstanr directly. With the same settings
@@ -500,10 +496,10 @@ data.frame(
   cmdstanr = direct_fit$summary(parameters)$mean
 )
 #>   parameter odebox_fit   cmdstanr
-#> 1     alpha 0.55076713 0.55076713
-#> 2      beta 0.02792273 0.02792273
-#> 3     gamma 0.79496252 0.79496252
-#> 4     delta 0.02394417 0.02394417
+#> 1     alpha 0.54746254 0.55146807
+#> 2      beta 0.02774847 0.02790130
+#> 3     gamma 0.79819033 0.79444089
+#> 4     delta 0.02401437 0.02387385
 ```
 
 The `summary()`, `plot()` and `predict()` methods need an `odebox_fit`, so with

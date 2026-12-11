@@ -40,14 +40,6 @@ test_that("observation times must be after t0", {
   expect_equal(prep(t0 = -1)$t0, -1)
 })
 
-test_that("the full time grid contains every observation time exactly", {
-  d <- prep()
-  expect_true(all(d$ts_full > d$t0))
-  expect_equal(as.numeric(d$ts_full[d$obs_idx]), as.numeric(d$ts))
-  expect_true(2.5 %in% d$ts_full)
-  expect_false(is.unsorted(d$ts_full))
-})
-
 test_that("forcing columns follow the model's forcing order", {
   m <- dep_model()
   obs <- data.frame(time = 1:3, C = 1:3, L = 1:3, TT = 1:3)
@@ -62,14 +54,6 @@ test_that("forcing columns follow the model's forcing order", {
   )
 })
 
-test_that("id_cols returns one data list per group", {
-  obs <- rbind(cbind(lv_obs, site = "A"), cbind(lv_obs, site = "B"))
-  d <- odebox_prepare_data(lv_model(), obs, state_mapping = c(u = "hare", v = "lynx"),
-                           initial_conditions = lv_init, id_cols = "site", verbose = FALSE)
-  expect_named(d, c("A", "B"))
-  expect_equal(d$A$N, 4)
-})
-
 test_that("verbose = FALSE is silent and verbose = TRUE uses messages", {
   expect_silent(prep())
   msgs <- capture_messages(odebox_prepare_data(lv_model(), lv_obs,
@@ -80,9 +64,9 @@ test_that("verbose = FALSE is silent and verbose = TRUE uses messages", {
 
 test_that("input errors are reported", {
   expect_error(odebox_prepare_data(list(), lv_obs), "odebox model")
-  expect_error(prep(indep_col = "day"), "'day' not found")
+  expect_error(prep(time = "day"), "'day' not found")
   expect_error(odebox_prepare_data(lv_model(), lv_obs, initial_conditions = lv_init, verbose = FALSE),
-               "not found in observations: u, v")
+               "not found in data: u, v")
   expect_error(odebox_prepare_data(lv_model(), lv_obs, state_mapping = c(u = "hare", v = "lynx"),
                                    initial_conditions = c(u = 1, w = 2), verbose = FALSE),
                "unknown states: w")

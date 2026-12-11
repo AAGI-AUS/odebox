@@ -8,7 +8,7 @@ odebox_render_desolve(
   model,
   name = NULL,
   forcing_data = NULL,
-  indep_col = "time",
+  time = "time",
   functions = list()
 )
 }
@@ -22,7 +22,7 @@ per forcing variable; required when the model has forcing variables.
 Values are interpolated linearly and held constant outside the data range,
 as in the Stan code.}
 
-\item{indep_col}{Name of the independent variable column in \code{forcing_data}}
+\item{time}{Name of the time column in \code{forcing_data}}
 
 \item{functions}{Named list of R versions of helper functions written in
 Stan (with \code{signature} and \code{body} in \code{\link[=odebox_create_function]{odebox_create_function()}}). Helpers

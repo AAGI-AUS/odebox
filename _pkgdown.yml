@@ -95,15 +95,7 @@ reference:
     contents:
       - odebox_render_stan
       - odebox_prepare_data
-      - odebox_prepare_forcing
 
   - title: Simulate with deSolve
     contents:
       - odebox_render_desolve
-
-  - title: Solver classes
-    desc: R6 classes behind the solver functions; most users do not need these.
-    contents:
-      - odeboxOdeSolver
-      - odeboxStanSolver
-      - odeboxSimpleDtSolver

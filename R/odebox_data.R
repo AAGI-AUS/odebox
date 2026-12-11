@@ -10,16 +10,17 @@
 #' generated Stan code yourself.
 #'
 #' @param model odebox model object (to extract state and forcing variable names)
-#' @param observations Tibble with independent variable and state variable observations
-#' @param indep_col Name of independent variable column (default: "time")
-#' @param state_mapping Named vector mapping model state names to observation columns
-#'                      If NULL, assumes column names match model state names
+#' @param data Data frame with the time column and one column per state. A
+#'   missing value (`NA`) leaves out only that state's observation at that time
+#' @param time Name of the time column in `data` (and in `forcing_data`)
+#' @param state_mapping Named character vector mapping model state names to
+#'   columns of `data`, when they differ
 #' @param initial_conditions Optional named numeric vector of values observed at
 #'   `t0`. States left out or `NA` were not measured at `t0`
-#' @param forcing_data Optional tibble with independent variable and forcing variables
-#' @param forcing_mapping Named vector mapping model forcing names to forcing_data columns
-#'                        If NULL, assumes column names match model forcing names
-#' @param id_cols Character vector of ID columns to group by (for multi-series data)
+#' @param forcing_data Data frame with the time column and one column per
+#'   forcing variable; required when the model has forcing variables
+#' @param forcing_mapping Named character vector mapping model forcing names to
+#'   columns of `forcing_data`, when they differ
 #' @param solver Optional solver object; its settings (`dt`, or `rel_tol`,
 #'   `abs_tol` and `max_num_steps`) are added to the data list, as the
 #'   generated Stan code reads them from the data
@@ -28,28 +29,27 @@
 #' @param verbose If `TRUE`, report progress with messages
 #' @export
 odebox_prepare_data <- function(model,
-                               observations,
-                               indep_col = "time",
+                               data,
+                               time = "time",
                                state_mapping = NULL,
                                initial_conditions = NULL,
                                forcing_data = NULL,
                                forcing_mapping = NULL,
-                               id_cols = NULL,
                                solver = NULL,
                                t0 = 0,
                                verbose = TRUE) {
 
-  # Validate inputs
   if (!inherits(model, "odebox_model")) {
     stop("model must be an odebox model object created with odebox_create_model()")
   }
-
-  if (!is.data.frame(observations)) {
-    stop("observations must be a data frame or tibble")
+  if (!is.data.frame(data)) {
+    stop("data must be a data frame or tibble")
   }
+  observations <- data
+  indep_col <- time
 
   if (!indep_col %in% names(observations)) {
-    stop("Independent variable column '", indep_col, "' not found in observations")
+    stop("Time column '", indep_col, "' not found in data")
   }
 
   if (!is.null(solver) && !inherits(solver, "odeboxOdeSolver")) {
@@ -57,7 +57,7 @@ odebox_prepare_data <- function(model,
   }
 
   # Extract state and forcing variable names from model
-  state_names <- vapply(model$state, function(s) s$name, character(1))
+  state_names <- vapply(model$states, function(s) s$name, character(1))
   forcing_names <- if (!is.null(model$forcing)) {
     vapply(model$forcing, function(f) f$name, character(1))
   } else {
@@ -71,20 +71,6 @@ odebox_prepare_data <- function(model,
     }
   }
 
-  # Handle grouping by ID columns
-  if (!is.null(id_cols)) {
-    # Validate ID columns exist
-    missing_id_cols <- setdiff(id_cols, names(observations))
-    if (length(missing_id_cols) > 0) {
-      stop("ID columns not found in observations: ", paste(missing_id_cols, collapse = ", "))
-    }
-
-    # Split data by ID combinations and recursively call function
-    return(split_and_prepare_data(model, observations, indep_col, state_mapping,
-                                 initial_conditions, forcing_data, forcing_mapping, id_cols,
-                                 solver, t0, verbose))
-  }
-
   # Map state variable columns
   if (is.null(state_mapping)) {
     # Auto-detect: use model state names directly
@@ -92,7 +78,7 @@ odebox_prepare_data <- function(model,
     # Check if all state columns exist in observations
     missing_states <- setdiff(state_names, names(observations))
     if (length(missing_states) > 0) {
-      stop("State variable columns not found in observations: ", paste(missing_states, collapse = ", "),
+      stop("State variable columns not found in data: ", paste(missing_states, collapse = ", "),
            "\nConsider using state_mapping to map model names to observation column names")
     }
   } else {
@@ -110,7 +96,7 @@ odebox_prepare_data <- function(model,
     # Validate all mapped columns exist in observations
     missing_obs_cols <- setdiff(state_mapping, names(observations))
     if (length(missing_obs_cols) > 0) {
-      stop("Mapped state columns not found in observations: ", paste(missing_obs_cols, collapse = ", "))
+      stop("Mapped state columns not found in data: ", paste(missing_obs_cols, collapse = ", "))
     }
 
     state_cols <- state_mapping
@@ -129,60 +115,26 @@ odebox_prepare_data <- function(model,
          call. = FALSE)
   }
 
-  # Auto-determine full range from forcing data or observations with better validation
-  if (!is.null(forcing_data)) {
-    if (!indep_col %in% names(forcing_data)) {
-      stop("Independent variable column '", indep_col, "' not found in forcing_data")
-    }
-
-    full_range <- range(forcing_data[[indep_col]], na.rm = TRUE)
-    if (any(!is.finite(full_range))) {
-      stop("Invalid time range in forcing_data - contains non-finite values")
-    }
-    if (verbose) message("Using forcing data range for full period: ", full_range[1], " to ", full_range[2])
-  } else {
-    full_range <- range(observations[[indep_col]], na.rm = TRUE)
-    if (any(!is.finite(full_range))) {
-      stop("Invalid time range in observations - contains non-finite values")
-    }
-    if (verbose) message("Using observation range for full period: ", full_range[1], " to ", full_range[2])
-  }
-
-  # Validate time range makes sense
-  if (full_range[2] <= full_range[1]) {
-    stop("Invalid time range: end time must be greater than start time")
-  }
-
-  # Create full time sequence with bounds checking
-  time_span <- full_range[2] - full_range[1]
-  if (time_span > 10000) {
-    warning("Very large time span detected (", time_span, " units). Consider using a coarser time step.")
+  if (!is.null(forcing_data) && !indep_col %in% names(forcing_data)) {
+    stop("Time column '", indep_col, "' not found in forcing_data")
   }
 
   if (!is.numeric(t0) || length(t0) != 1 || !is.finite(t0)) {
     stop("t0 must be a single finite number", call. = FALSE)
   }
 
-  # Unit-spaced grid plus every observation time, strictly after t0 (Stan requires this)
-  obs_times <- observations[[indep_col]][!is.na(observations[[indep_col]])]
-  ts_full <- sort(unique(c(seq(from = full_range[1], to = full_range[2], by = 1), obs_times)))
-  ts_full <- ts_full[ts_full > t0]
-  N_full <- length(ts_full)
-
-  if (verbose) message("Generated time series with ", N_full, " time points")
-
   # Handle forcing data if provided
   forcing_arrays <- NULL
   if (!is.null(forcing_data) && length(forcing_names) > 0) {
     forcing_arrays <- prepare_forcing_arrays(forcing_data, forcing_names, forcing_mapping,
-                                            indep_col, ts_full)
+                                            indep_col)
   } else if (length(forcing_names) > 0) {
     stop("Model expects forcing variables but no forcing_data provided")
   }
 
   # Prepare observation data
   obs_data <- prepare_observation_data(observations, indep_col, state_names, state_cols,
-                                      initial_conditions, ts_full)
+                                      initial_conditions)
 
   if (any(obs_data$ts <= t0)) {
     stop("All observation times must be greater than t0 (", t0, "), the time of the initial ",
@@ -190,10 +142,9 @@ odebox_prepare_data <- function(model,
          ". Set t0 to a time before the first observation.", call. = FALSE)
   }
   obs_data$t0 <- t0
-  obs_data$obs_idx <- as.array(match(obs_data$ts, ts_full))
 
   # Create Stan data structure
-  stan_data <- create_stan_data_structure(obs_data, forcing_arrays, N_full, ts_full, verbose)
+  stan_data <- create_stan_data_structure(obs_data, forcing_arrays, verbose)
 
   if (!is.null(solver)) {
     stan_data <- c(stan_data, solver$standata())
@@ -202,68 +153,10 @@ odebox_prepare_data <- function(model,
   stan_data
 }
 
-#' Split data by ID columns and prepare each group
-#' @noRd
-split_and_prepare_data <- function(model, observations, indep_col, state_mapping,
-                                  initial_conditions, forcing_data, forcing_mapping, id_cols,
-                                  solver = NULL, t0 = 0, verbose = TRUE) {
-
-  # Create grouping combinations - use base R instead of dplyr
-  obs_groups <- unique(observations[, id_cols, drop = FALSE])
-  obs_groups <- obs_groups[do.call(order, obs_groups), , drop = FALSE]
-
-  result_list <- list()
-
-  if (nrow(obs_groups) > 0) {
-    for (i in seq_len(nrow(obs_groups))) {
-      # Create group identifier
-      group_values <- obs_groups[i, , drop = FALSE]
-      group_name <- paste(group_values, collapse = "_")
-
-      if (verbose) message("Preparing data for group: ", group_name)
-
-      # Filter observations for this group
-      group_obs <- observations
-      for (col in id_cols) {
-        group_obs <- group_obs[group_obs[[col]] == group_values[[col]], ]
-      }
-
-      # Filter forcing data if provided
-      group_forcing <- forcing_data
-      if (!is.null(forcing_data)) {
-        for (col in id_cols) {
-          if (col %in% names(forcing_data)) {
-            group_forcing <- group_forcing[group_forcing[[col]] == group_values[[col]], ]
-          }
-        }
-      }
-
-      # Recursively call main function for this group
-      group_result <- odebox_prepare_data(
-        model = model,
-        observations = group_obs,
-        indep_col = indep_col,
-        state_mapping = state_mapping,
-        initial_conditions = initial_conditions,
-        forcing_data = group_forcing,
-        forcing_mapping = forcing_mapping,
-        id_cols = NULL,  # Remove ID columns for recursive call
-        solver = solver,
-        t0 = t0,
-        verbose = verbose
-      )
-
-      result_list[[group_name]] <- group_result
-    }
-  }
-
-  return(result_list)
-}
-
 #' Prepare forcing arrays for Stan
 #' @noRd
 prepare_forcing_arrays <- function(forcing_data, forcing_names, forcing_mapping,
-                                  indep_col, ts_full) {
+                                  indep_col) {
 
   # Map forcing variable columns
   if (is.null(forcing_mapping)) {
@@ -318,7 +211,7 @@ prepare_forcing_arrays <- function(forcing_data, forcing_names, forcing_mapping,
 #' Prepare observation data for Stan
 #' @noRd
 prepare_observation_data <- function(observations, indep_col, state_names, state_cols,
-                                    initial_conditions, ts_full) {
+                                    initial_conditions) {
 
   # Sort observations by independent variable and remove NA times
   observations <- observations[order(observations[[indep_col]]), ]
@@ -372,18 +265,12 @@ prepare_observation_data <- function(observations, indep_col, state_names, state
 
 #' Create final Stan data structure
 #' @noRd
-create_stan_data_structure <- function(obs_data, forcing_arrays, N_full, ts_full, verbose = TRUE) {
+create_stan_data_structure <- function(obs_data, forcing_arrays, verbose = TRUE) {
 
   # Base Stan data structure
   stan_data <- list(
-    # Full period
-    N_full = N_full,
-    ts_full = as.array(ts_full),
-
-    # Observations
     N = obs_data$N,
     ts = obs_data$ts,
-    obs_idx = obs_data$obs_idx,
     t0 = obs_data$t0,
     y_init = obs_data$y_init,
     y_init_obs = obs_data$y_init_obs,
@@ -399,7 +286,6 @@ create_stan_data_structure <- function(obs_data, forcing_arrays, N_full, ts_full
 
   if (verbose) {
     message("Stan data summary:\n",
-            "  Full period: ", N_full, " time points\n",
             "  Observations: ", obs_data$N, " time points\n",
             "  State variables: ", ncol(obs_data$y), " (observed values per state: ",
             paste(obs_data$N_y, collapse = ", "), ")",

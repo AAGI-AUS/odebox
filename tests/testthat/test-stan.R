@@ -8,7 +8,7 @@ solvers <- list(
   euler = odebox_ode_euler(0.25)
 )
 
-test_that("generated code passes the Stan syntax check for every solver and mode", {
+test_that("generated code passes the Stan syntax check for every solver", {
   skip_if_no_cmdstan()
   cases <- list(
     lv = list(lv_model(), lv_likelihood()),
@@ -17,11 +17,7 @@ test_that("generated code passes the Stan syntax check for every solver and mode
   )
   for (case in names(cases)) {
     for (s in names(solvers)) {
-      for (mode in c("none", "fitted", "full")) {
-        code <- odebox_render_stan(cases[[case]][[1]], solvers[[s]], likelihood = cases[[case]][[2]],
-                                   include_predictions = mode)
-        expect_valid_stan(code)
-      }
+      expect_valid_stan(odebox_render_stan(cases[[case]][[1]], solvers[[s]], cases[[case]][[2]]))
       expect_valid_stan(odebox_render_predict(cases[[case]][[1]], solvers[[s]], cases[[case]][[2]]))
     }
   }
@@ -33,23 +29,22 @@ test_that("gamma and transformed-normal likelihoods pass the syntax check", {
     u = list(distribution = "gamma", link = "identity", error_prior = "normal(0, 0.5)"),
     v = list(distribution = "normal", link = "log", error_prior = "normal(0, 1)")
   ))
-  for (mode in c("fitted", "full")) {
-    expect_valid_stan(odebox_render_stan(lv_model(), odebox_ode_rk45(), likelihood = lik,
-                                         include_predictions = mode))
-  }
+  expect_valid_stan(odebox_render_stan(lv_model(), odebox_ode_rk45(), lik))
+  expect_valid_stan(odebox_render_predict(lv_model(), odebox_ode_rk45(), lik))
 })
 
 # Solve the model in Stan at fixed parameter values and return z as an N x n_state matrix
 stan_solve <- function(model, solver, stan_data, params, z_init) {
-  state_names <- vapply(model$state, function(s) s$name, character(1))
+  state_names <- vapply(model$states, function(s) s$name, character(1))
   lik <- odebox_create_likelihood(stats::setNames(
     rep(list(list(distribution = "normal", link = "identity", error_prior = "normal(0, 1)")),
         length(state_names)),
     state_names
   ))
-  code <- odebox_render_stan(model, solver, likelihood = lik, include_predictions = "none")
+  code <- odebox_render_stan(model, solver, lik)
   mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE)
-  init <- c(as.list(params), list(z_init = z_init, sigma = rep(1, length(state_names))))
+  init <- c(as.list(params), as.list(stats::setNames(z_init, paste0("z0_", state_names))),
+            list(sigma = rep(1, length(state_names))))
   stan_data <- c(stan_data, solver$standata())
   fit <- mod$sample(data = stan_data, fixed_param = TRUE, chains = 1, iter_sampling = 1,
                     init = list(init), refresh = 0, show_messages = FALSE)
@@ -103,8 +98,8 @@ test_that("Euler steps land exactly on output times", {
   # x' = k has the exact Euler solution x0 + k * (t - t0) whatever the step size
   m <- odebox_create_model(
     "constant_rate",
-    state = list(odebox_create_state("x", "x", "-", ~ k, initial = "normal(2, 1)")),
-    parms = list(odebox_create_parameter("k", "Rate", "1/time", "normal(1, 1)"))
+    states = list(odebox_create_state("x", "x", "-", ~ k, initial = "normal(2, 1)")),
+    parameters = list(odebox_create_parameter("k", "Rate", "1/time", "normal(1, 1)"))
   )
   times <- c(1, 2.5, 2.5, 4.1)
   d <- odebox_prepare_data(m, data.frame(time = times, x = 1), initial_conditions = c(x = 2),
@@ -122,10 +117,10 @@ test_that("helpers written in R give the same trajectories in Stan and deSolve",
   # variable, an if/else branch and a forcing variable passed as an argument
   m <- odebox_create_model(
     "canopy",
-    state = list(odebox_create_state("B", "Biomass", "g/m2",
+    states = list(odebox_create_state("B", "Biomass", "g/m2",
                                      ~ RUE * f_int(lai(B, t, t_sen), kappa) * radiation,
                                      initial = "normal(20, 10)")),
-    parms = list(
+    parameters = list(
       odebox_create_parameter("RUE", "Radiation use efficiency", "g/MJ", "normal(1.4, 0.3)", "<lower=0>"),
       odebox_create_parameter("kappa", "Extinction coefficient", "-", "normal(0.5, 0.1)", "<lower=0>"),
       odebox_create_parameter("t_sen", "Onset of senescence", "day", "normal(40, 5)", "<lower=0>")
@@ -140,8 +135,7 @@ test_that("helpers written in R give the same trajectories in Stan and deSolve",
       green = function(t, t_sen) inv_logit(-(t - t_sen) / 7)
     )
   )
-  expect_valid_stan(odebox_render_stan(m, odebox_ode_rk45(), likelihood = rue_likelihood(),
-                                       include_predictions = "full"))
+  expect_valid_stan(odebox_render_stan(m, odebox_ode_rk45(), rue_likelihood()))
 
   weather <- data.frame(time = 0:60, radiation = 18 + 5 * sin((0:60) / 6))
   p <- c(RUE = 1.3, kappa = 0.55, t_sen = 35)

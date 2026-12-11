@@ -1,22 +1,17 @@
-render <- function(model, solver, likelihood, mode = "fitted") {
-  odebox_render_stan(model, solver, likelihood = likelihood, include_predictions = mode)
-}
+render <- function(model, solver, likelihood) odebox_render_stan(model, solver, likelihood)
 
 test_that("generated Stan code is stable", {
   expect_snapshot(writeLines(render(lv_model(), odebox_ode_rk45(), lv_likelihood())))
-  expect_snapshot(writeLines(render(lv_model(), odebox_ode_bdf(), lv_likelihood(), "full")))
+  expect_snapshot(writeLines(odebox_render_predict(lv_model(), odebox_ode_bdf(), lv_likelihood())))
   expect_snapshot(writeLines(render(rue_model(), odebox_ode_euler(0.5), rue_likelihood())))
-  expect_snapshot(writeLines(render(dep_model(), odebox_ode_ckrk(), dep_likelihood(), "none")))
+  expect_snapshot(writeLines(render(dep_model(), odebox_ode_ckrk(), dep_likelihood())))
 })
 
 test_that("adaptive solvers always pass their tolerances, read from the data", {
-  for (mode in c("fitted", "full")) {
-    code <- render(lv_model(), odebox_ode_adams(1e-3, 1e-4, 50), lv_likelihood(), mode)
-    expect_true(any(grepl("ode_adams_tol(lv, z_init, t0, ts", code, fixed = TRUE)), info = mode)
-    expect_true(any(grepl(", rel_tol, abs_tol, max_num_steps, theta)", code, fixed = TRUE)),
-                info = mode)
-    expect_true(any(grepl("int<lower=1> max_num_steps;", code, fixed = TRUE)), info = mode)
-  }
+  code <- render(lv_model(), odebox_ode_adams(1e-3, 1e-4, 50), lv_likelihood())
+  expect_true(any(grepl("ode_adams_tol(lv, z_init, t0, ts", code, fixed = TRUE)))
+  expect_true(any(grepl(", rel_tol, abs_tol, max_num_steps, theta)", code, fixed = TRUE)))
+  expect_true(any(grepl("int<lower=1> max_num_steps;", code, fixed = TRUE)))
   code <- render(lv_model(), odebox_ode_euler(0.5), lv_likelihood())
   expect_true(any(grepl("ode_euler(z_init, t0, ts, dt, theta)", code, fixed = TRUE)))
   expect_true(any(grepl("real<lower=0> dt;", code, fixed = TRUE)))
@@ -56,10 +51,22 @@ test_that("observations are not constrained to be positive", {
   expect_false(any(grepl("lower=0> y", code, fixed = TRUE)))
 })
 
-test_that("full mode reads observation indices from the data", {
-  code <- render(lv_model(), odebox_ode_rk45(), lv_likelihood(), "full")
-  expect_true(any(grepl("array[N] int<lower=1, upper=N_full> obs_idx;", code, fixed = TRUE)))
-  expect_false(any(grepl("transformed data", code, fixed = TRUE)))
+test_that("render_stan needs a model, a solver and a likelihood", {
+  expect_error(odebox_render_stan(lv_model(), likelihood = lv_likelihood()), "solver is required")
+  expect_error(odebox_render_stan(lv_model(), odebox_ode_rk45()), "likelihood is required")
+  expect_error(odebox_render_stan(list(), odebox_ode_rk45(), lv_likelihood()), "odebox_create_model")
+})
+
+test_that("estimated initial states are parameters named z0_<state>; known ones are constants", {
+  code <- render(lv_model(), odebox_ode_rk45(), lv_likelihood())
+  expect_true(all(c("  real<lower=0> z0_u; // initial state of u", "  z_init[1] = z0_u;",
+                    "  z0_u ~ lognormal(log(30), 1);") %in% code))
+  m <- lv_model()
+  m$states[[1]]$initial <- 30
+  m$states[[1]]$initial_fixed <- TRUE
+  code <- render(m, odebox_ode_rk45(), lv_likelihood())
+  expect_false(any(grepl("z0_u", code, fixed = TRUE)))
+  expect_true("  z_init[1] = 30; // known" %in% code)
 })
 
 test_that("predictions follow model state order whatever the likelihood order", {
@@ -67,9 +74,10 @@ test_that("predictions follow model state order whatever the likelihood order", 
   lik$states$TT$distribution <- lik$states$TT$initial_distribution <- "lognormal"
   lik$states$TT$link <- lik$states$TT$initial_link <- "log"
   code <- render(dep_model(), odebox_ode_rk45(), lik)
+  pred <- odebox_render_predict(dep_model(), odebox_ode_rk45(), lik)
   # TT is the third state in the model
-  expect_true(any(grepl("y_rep[i_time, 3] = lognormal_rng(log(z[i_time, 3]), sigma[3]);", code, fixed = TRUE)))
-  expect_true(any(grepl("y_rep[i_time, 1] = normal_rng(z[i_time, 1], sigma[1]);", code, fixed = TRUE)))
+  expect_true(any(grepl("y_pred[i_time, 3] = lognormal_rng(log(z_pred[i_time, 3]), sigma[3]);", pred, fixed = TRUE)))
+  expect_true(any(grepl("y_pred[i_time, 1] = normal_rng(z_pred[i_time, 1], sigma[1]);", pred, fixed = TRUE)))
   expect_true(any(grepl("y[y_idx[1:N_y[3], 3], 3] ~ lognormal(log(z[y_idx[1:N_y[3], 3], 3]), sigma[3]);", code, fixed = TRUE)))
 })
 

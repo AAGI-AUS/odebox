@@ -27,7 +27,7 @@ Use \code{d(other_state)} to refer to the rate of change of another state.}
 when it is known, e.g. \code{initial = 0} for thermal time at emergence: the
 solution then starts exactly there, and it needs no prior. A Stan prior
 string when it is estimated, e.g. \code{initial = "normal(0.01, 0.01)"}: it is
-then a parameter (\code{z_init} in summaries) with that prior, informed by the
+then a parameter named \verb{z0_<name>} (e.g. \code{z0_W} in summaries) with that prior, informed by the
 later observations and, if given, by a value measured at \code{t0}.}
 
 \item{initial_constraints}{Bounds of an estimated initial state, written like

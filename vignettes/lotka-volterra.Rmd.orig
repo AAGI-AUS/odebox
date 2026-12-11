@@ -138,8 +138,8 @@ lv_params <- list(alpha_param, beta_param, gamma_param, delta_param)
 # Assemble the Lotka-Volterra model object
 lv_model <- odebox_create_model(
   name = "dz_dt",
-  state = lv_states,
-  parms = lv_params
+  states = lv_states,
+  parameters = lv_params
 )
 ```
 
@@ -209,8 +209,8 @@ fit <- odebox_fit(
   state_mapping = c(u = "Hare", v = "Lynx"),
   chains = 4,
   parallel_chains = 4,
-  iter_warmup = 500,
-  iter_sampling = 500,
+  iter_warmup = 1000,
+  iter_sampling = 1000,
   seed = 123,
   refresh = 0,
   show_messages = FALSE,
@@ -221,7 +221,7 @@ fit
 ```
 
 The printout gives the model, solver and data, the sampler diagnostics, and a
-posterior summary of the parameters, initial states (`z_init`) and observation
+posterior summary of the parameters, initial states (`z0_u`, `z0_v`) and observation
 errors (`sigma`). `summary(fit)` returns the same table as a data frame.
 
 ## Diagnostics
@@ -312,14 +312,11 @@ list and samples with cmdstanr. Each step is also available on its own, for
 when you want to read or edit the Stan code, run it with other tools, or keep
 the `.stan` file with an analysis.
 
-`odebox_render_stan()` returns the Stan program, which we write to a file.
-`include_predictions = "none"` leaves out the generated quantities, as
-`odebox_fit()` does; `"fitted"` or `"full"` add predictions at the observation
-times or on a daily grid.
+`odebox_render_stan()` returns the Stan program that `odebox_fit()` samples,
+which we write to a file.
 
 ```{r appendix-code}
-stan_code <- odebox_render_stan(lv_model, rk45_solver, likelihood = lv_likelihood,
-                                include_predictions = "none")
+stan_code <- odebox_render_stan(lv_model, rk45_solver, lv_likelihood)
 stan_file <- file.path(tempdir(), "lotka_volterra.stan")
 writeLines(stan_code, stan_file)
 ```
@@ -330,7 +327,7 @@ as the solver's settings are passed to Stan as data.
 ```{r appendix-data}
 stan_data <- odebox_prepare_data(
   lv_model, lv_observations,
-  indep_col = "Year",
+  time = "Year",
   state_mapping = c(u = "Hare", v = "Lynx"),
   initial_conditions = lv_initial_conditions,
   solver = rk45_solver,

@@ -11,7 +11,7 @@ odebox_fit(
   data,
   time = "time",
   initial_conditions = NULL,
-  forcing = NULL,
+  forcing_data = NULL,
   state_mapping = NULL,
   forcing_mapping = NULL,
   t0 = 0,
@@ -32,25 +32,24 @@ odebox_fit(
 missing value (\code{NA}) leaves out only that state's observation at that time;
 rows where every state is missing are dropped. Other columns are ignored}
 
-\item{time}{Name of the time column in \code{data} (and in \code{forcing})}
+\item{time}{Name of the time column in \code{data} (and in \code{forcing_data})}
 
 \item{initial_conditions}{Optional named numeric vector of values observed
 at \code{t0}. These are measurements, not the initial state itself: the initial
 state of each state is set by \code{initial} in \code{\link[=odebox_create_state]{odebox_create_state()}}
-(\code{z_init}), and
-a value given here is an observation of it with the same measurement error
+(\verb{z0_<state>} when estimated), and a value given here is an observation of it with the same measurement error
 as the later observations. Leave a state out (or use \code{NA}), or leave the
 argument out, when it was not measured at \code{t0}; its initial state is then
 informed by its prior and the later data}
 
-\item{forcing}{Data frame with the time column and one column per forcing
-variable; required when the model has forcing variables}
+\item{forcing_data}{Data frame with the time column and one column per
+forcing variable; required when the model has forcing variables}
 
 \item{state_mapping}{Named character vector mapping model state names to
 columns of \code{data}, when they differ}
 
 \item{forcing_mapping}{Named character vector mapping model forcing names to
-columns of \code{forcing}, when they differ}
+columns of \code{forcing_data}, when they differ}
 
 \item{t0}{Time of the initial conditions; all observation times must be
 greater than \code{t0}}
@@ -93,13 +92,13 @@ does.
 \dontrun{
 lv <- odebox_create_model(
   name = "lv",
-  state = list(
+  states = list(
     odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u,
                         initial = "lognormal(log(30), 1)"),
     odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v,
                         initial = "lognormal(log(5), 1)")
   ),
-  parms = list(
+  parameters = list(
     odebox_create_parameter("alpha", "Prey growth", "1/year", "normal(1, 0.5)", "<lower=0>"),
     odebox_create_parameter("beta", "Predation", "1/year", "normal(0.05, 0.05)", "<lower=0>"),
     odebox_create_parameter("gamma", "Predator death", "1/year", "normal(1, 0.5)", "<lower=0>"),

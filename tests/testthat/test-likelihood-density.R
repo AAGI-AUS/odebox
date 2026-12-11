@@ -5,13 +5,13 @@
 decay_model <- function(initial_a = "normal(5, 2)", constraints_a = NULL, constraints_b = NULL) {
   odebox_create_model(
     "decay",
-    state = list(
+    states = list(
       odebox_create_state("a", "Pool a", "-", ~ -k * a, initial = initial_a,
                           initial_constraints = constraints_a),
       odebox_create_state("b", "Pool b", "-", ~ k * a, initial = "normal(1, 1)",
                           initial_constraints = constraints_b)
     ),
-    parms = list(odebox_create_parameter("k", "Transfer rate", "1/day", "normal(0.5, 0.2)", "<lower=0>"))
+    parameters = list(odebox_create_parameter("k", "Transfer rate", "1/day", "normal(0.5, 0.2)", "<lower=0>"))
   )
 }
 
@@ -22,12 +22,13 @@ decay_solution <- function(times, k, z0) {
 
 # Log density written out in R
 r_log_density <- function(p, d, dens_a, dens_b) {
-  z <- decay_solution(as.numeric(d$ts), p$k, p$z_init)
+  z0 <- c(p$z0_a, p$z0_b)
+  z <- decay_solution(as.numeric(d$ts), p$k, z0)
   stats::dnorm(p$k, 0.5, 0.2, log = TRUE) +
     sum(stats::dnorm(p$sigma, 0, 1, log = TRUE)) +
-    stats::dnorm(p$z_init[1], 5, 2, log = TRUE) + stats::dnorm(p$z_init[2], 1, 1, log = TRUE) +
-    (if (d$y_init_obs[1] == 1) dens_a(d$y_init[1], p$z_init[1], p$sigma[1]) else 0) +
-    (if (d$y_init_obs[2] == 1) dens_b(d$y_init[2], p$z_init[2], p$sigma[2]) else 0) +
+    stats::dnorm(z0[1], 5, 2, log = TRUE) + stats::dnorm(z0[2], 1, 1, log = TRUE) +
+    (if (d$y_init_obs[1] == 1) dens_a(d$y_init[1], z0[1], p$sigma[1]) else 0) +
+    (if (d$y_init_obs[2] == 1) dens_b(d$y_init[2], z0[2], p$sigma[2]) else 0) +
     sum(dens_a(d$y[rows(d, 1), 1], z[rows(d, 1), 1], p$sigma[1])) +
     sum(dens_b(d$y[rows(d, 2), 2], z[rows(d, 2), 2], p$sigma[2]))
 }
@@ -42,16 +43,16 @@ check_density <- function(spec_a, spec_b, dens_a, dens_b, y, init = c(a = 4.6, b
     b = c(spec_b, list(error_prior = "normal(0, 1)"))
   ))
   solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
-  code <- odebox_render_stan(model, solver, likelihood = lik, include_predictions = "none")
+  code <- odebox_render_stan(model, solver, lik)
   mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE,
                                  compile_model_methods = TRUE)
   d <- odebox_prepare_data(model, y, initial_conditions = init,
                            solver = solver, verbose = FALSE)
 
   points <- points %||% list(
-    list(k = 0.4, z_init = c(5, 1), sigma = c(0.2, 0.3)),
-    list(k = 0.7, z_init = c(4.2, 1.5), sigma = c(0.5, 0.1)),
-    list(k = 0.3, z_init = c(6, 0.8), sigma = c(0.1, 0.6))
+    list(k = 0.4, z0_a = 5, z0_b = 1, sigma = c(0.2, 0.3)),
+    list(k = 0.7, z0_a = 4.2, z0_b = 1.5, sigma = c(0.5, 0.1)),
+    list(k = 0.3, z0_a = 6, z0_b = 0.8, sigma = c(0.1, 0.6))
   )
   fit <- mod$sample(data = d, fixed_param = TRUE, chains = 1, iter_sampling = 1,
                     init = list(points[[1]]), refresh = 0, show_messages = FALSE)
@@ -147,9 +148,9 @@ test_that("an unbounded initial state can be negative, next to a bounded one", {
     transform(obs, a = -obs$a), init = c(a = -4.6, b = 1.3),
     model = decay_model(constraints_a = "", constraints_b = "<lower=0, upper=10>"),
     points = list(
-      list(k = 0.4, z_init = c(-5, 1), sigma = c(0.2, 0.3)),
-      list(k = 0.7, z_init = c(-4.2, 1.5), sigma = c(0.5, 0.1)),
-      list(k = 0.3, z_init = c(-6, 0.8), sigma = c(0.1, 0.6))
+      list(k = 0.4, z0_a = -5, z0_b = 1, sigma = c(0.2, 0.3)),
+      list(k = 0.7, z0_a = -4.2, z0_b = 1.5, sigma = c(0.5, 0.1)),
+      list(k = 0.3, z0_a = -6, z0_b = 0.8, sigma = c(0.1, 0.6))
     )
   )
 })
@@ -164,15 +165,15 @@ test_that("a fixed initial state has no prior and is not a parameter", {
   ))
   model <- decay_model(initial_a = 4.6)
   solver <- odebox_ode_rk45(1e-10, 1e-10, 1e6)
-  code <- odebox_render_stan(model, solver, likelihood = lik, include_predictions = "none")
+  code <- odebox_render_stan(model, solver, lik)
   mod <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), quiet = TRUE,
                                  compile_model_methods = TRUE)
   d <- odebox_prepare_data(model, obs, solver = solver, verbose = FALSE)
 
   points <- list(
-    list(k = 0.4, z_init_free = array(1), sigma = c(0.2, 0.3)),
-    list(k = 0.7, z_init_free = array(1.5), sigma = c(0.5, 0.1)),
-    list(k = 0.3, z_init_free = array(0.8), sigma = c(0.1, 0.6))
+    list(k = 0.4, z0_b = 1, sigma = c(0.2, 0.3)),
+    list(k = 0.7, z0_b = 1.5, sigma = c(0.5, 0.1)),
+    list(k = 0.3, z0_b = 0.8, sigma = c(0.1, 0.6))
   )
   fit <- mod$sample(data = d, fixed_param = TRUE, chains = 1, iter_sampling = 1,
                     init = list(points[[1]]), refresh = 0, show_messages = FALSE)
@@ -180,7 +181,7 @@ test_that("a fixed initial state has no prior and is not a parameter", {
     fit$log_prob(fit$unconstrain_variables(p), jacobian = FALSE)
   }, numeric(1))
   r_lp <- vapply(points, function(p) {
-    z0 <- c(4.6, p$z_init_free)
+    z0 <- c(4.6, p$z0_b)
     z <- decay_solution(as.numeric(d$ts), p$k, z0)
     stats::dnorm(p$k, 0.5, 0.2, log = TRUE) + sum(stats::dnorm(p$sigma, 0, 1, log = TRUE)) +
       stats::dnorm(z0[2], 1, 1, log = TRUE) +

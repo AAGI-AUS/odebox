@@ -360,8 +360,8 @@ wheat_params <- list(Tbase_param, r_param, maxcount_param, TTL_param,
 # Create the complete wheat phenology model with temperature forcing and the helper function
 wheat_model <- odebox_create_model(
   name = "wheat_phenology_ode",
-  state = wheat_states,
-  parms = wheat_params,
+  states = wheat_states,
+  parameters = wheat_params,
   forcing = list(temperature_forcing),
   functions = list(ratio_switch = ratio_switch)
 )
@@ -419,7 +419,7 @@ wheat_fit <- odebox_fit(
   data = wheat_data$observations,
   time = "dae",
   initial_conditions = c(Count = 0.1, GAI = 0.01),
-  forcing = wheat_data$forcing_data,
+  forcing_data = wheat_data$forcing_data,
   t0 = 1,
   init = function() list(r = 0.03),
   chains = 4,
@@ -449,7 +449,7 @@ mcmc_dens_overlay(draws, pars = pars)
 
 ```{r plot-results, fig.height=8, out.width="100%", fig.cap="The fitted curves follow the true values (dashed) for all three states, including the sharp rise in head count around day 80."}
 # plot() titles each panel "definition (name)"; label the true values the same way
-state_labels <- vapply(wheat_model$state, function(s) paste0(s$definition, " (", s$name, ")"), "")
+state_labels <- vapply(wheat_model$states, function(s) paste0(s$definition, " (", s$name, ")"), "")
 
 true_long <- wheat_data$full_simulation %>%
   tidyr::pivot_longer(-dae, names_to = "state", values_to = "value") %>%

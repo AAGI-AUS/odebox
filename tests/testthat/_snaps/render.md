@@ -42,11 +42,15 @@
         real<lower=0> beta;
         real<lower=0> gamma;
         real<lower=0> delta;
-        vector<lower=0>[2] z_init; // initial state
+        real<lower=0> z0_u; // initial state of u
+        real<lower=0> z0_v; // initial state of v
         array[2] real<lower=0> sigma; // measurement errors
       }
       
       transformed parameters {
+        vector[2] z_init; // initial states
+        z_init[1] = z0_u;
+        z_init[2] = z0_v;
         array[4] real theta = {alpha, beta, gamma, delta};
         array[N] vector[2] sol = ode_rk45_tol(lv, z_init, t0, ts, rel_tol, abs_tol, max_num_steps, theta);
         array[N, 2] real z;
@@ -69,37 +73,20 @@
         sigma[2] ~ lognormal(-1, 1);
       
         // Initial condition priors and likelihood
-        z_init[1] ~ lognormal(log(30), 1);
+        z0_u ~ lognormal(log(30), 1);
         if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
-        z_init[2] ~ lognormal(log(5), 1);
+        z0_v ~ lognormal(log(5), 1);
         if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
       
         // Observation likelihood
         y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
         y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma[2]);
       }
-      
-      generated quantities {
-        array[2] real y_init_rep;
-        array[N, 2] real y_rep;
-      
-        // u
-        y_init_rep[1] = lognormal_rng(log(z_init[1]), sigma[1]);
-        for (i_time in 1:N) {
-          y_rep[i_time, 1] = lognormal_rng(log(z[i_time, 1]), sigma[1]);
-        }
-      
-        // v
-        y_init_rep[2] = lognormal_rng(log(z_init[2]), sigma[2]);
-        for (i_time in 1:N) {
-          y_rep[i_time, 2] = lognormal_rng(log(z[i_time, 2]), sigma[2]);
-        }
-      }
 
 ---
 
     Code
-      writeLines(render(lv_model(), odebox_ode_bdf(), lv_likelihood(), "full"))
+      writeLines(odebox_render_predict(lv_model(), odebox_ode_bdf(), lv_likelihood()))
     Output
       functions {
         vector lv(real t, // time
@@ -121,19 +108,9 @@
       }
       
       data {
-        // Full period for ODE solution and predictions
-        int<lower=0> N_full; // total time points
-        array[N_full] real ts_full; // full time sequence
-        // Observations (subset of full period)
-        int<lower=0> N; // number of observations
-        array[N] real ts; // observation time points
-        array[N] int<lower=1, upper=N_full> obs_idx; // position of each observation in ts_full
+        int<lower=1> N_pred; // number of prediction times
+        array[N_pred] real ts_pred; // prediction times
         real t0; // time of the initial conditions
-        array[2] real y_init; // observations at t0 (0 where not measured)
-        array[2] int<lower=0, upper=1> y_init_obs; // 1 if measured at t0
-        array[N, 2] real y; // observed data (0 where missing)
-        array[2] int<lower=0, upper=N> N_y; // observed values per state
-        array[N, 2] int<lower=0, upper=N> y_idx; // rows observed for each state
         // Solver settings
         real<lower=0> rel_tol; // relative tolerance
         real<lower=0> abs_tol; // absolute tolerance
@@ -145,61 +122,41 @@
         real<lower=0> beta;
         real<lower=0> gamma;
         real<lower=0> delta;
-        vector<lower=0>[2] z_init; // initial state
+        real<lower=0> z0_u; // initial state of u
+        real<lower=0> z0_v; // initial state of v
         array[2] real<lower=0> sigma; // measurement errors
       }
       
       transformed parameters {
-        array[4] real theta = {alpha, beta, gamma, delta};
-      
-        // Solve ODE for FULL period
-        array[N_full] vector[2] sol = ode_bdf_tol(lv, z_init, t0, ts_full, rel_tol, abs_tol, max_num_steps, theta);
-      
-        // Extract solutions at observation times
-        array[N, 2] real z;
-        for (i_time in 1:N) {
-          for (i_state in 1:2) {
-            z[i_time, i_state] = sol[obs_idx[i_time]][i_state];
-          }
-        }
-      }
-      
-      model {
-        // Priors
-        alpha ~ normal(1, 0.5);
-        beta ~ normal(0.05, 0.05);
-        gamma ~ normal(1, 0.5);
-        delta ~ normal(0.05, 0.05);
-      
-        // Likelihood
-        sigma[1] ~ lognormal(-1, 1);
-        sigma[2] ~ lognormal(-1, 1);
-      
-        // Initial condition priors and likelihood
-        z_init[1] ~ lognormal(log(30), 1);
-        if (y_init_obs[1]) y_init[1] ~ lognormal(log(z_init[1]), sigma[1]);
-        z_init[2] ~ lognormal(log(5), 1);
-        if (y_init_obs[2]) y_init[2] ~ lognormal(log(z_init[2]), sigma[2]);
-      
-        // Observation likelihood
-        y[y_idx[1:N_y[1], 1], 1] ~ lognormal(log(z[y_idx[1:N_y[1], 1], 1]), sigma[1]);
-        y[y_idx[1:N_y[2], 2], 2] ~ lognormal(log(z[y_idx[1:N_y[2], 2], 2]), sigma[2]);
+        vector[2] z_init; // initial states
+        z_init[1] = z0_u;
+        z_init[2] = z0_v;
       }
       
       generated quantities {
-        array[2] real y_init_rep;
-        array[N_full, 2] real y_rep;   // Predictions for full period
+        array[N_pred, 2] real z_pred; // ODE solution
+        array[N_pred, 2] real y_pred; // new observations
+        array[2] real y0_pred; // new observations at t0
+        {
+          array[4] real theta = {alpha, beta, gamma, delta};
+          array[N_pred] vector[2] sol = ode_bdf_tol(lv, z_init, t0, ts_pred, rel_tol, abs_tol, max_num_steps, theta);
+          for (i_time in 1:N_pred) {
+            for (i_state in 1:2) {
+              z_pred[i_time, i_state] = sol[i_time][i_state];
+            }
+          }
+        }
       
         // u
-        y_init_rep[1] = lognormal_rng(log(z_init[1]), sigma[1]);
-        for (i_time in 1:N_full) {
-          y_rep[i_time, 1] = lognormal_rng(log(sol[i_time][1]), sigma[1]);
+        y0_pred[1] = lognormal_rng(log(z_init[1]), sigma[1]);
+        for (i_time in 1:N_pred) {
+          y_pred[i_time, 1] = lognormal_rng(log(z_pred[i_time, 1]), sigma[1]);
         }
       
         // v
-        y_init_rep[2] = lognormal_rng(log(z_init[2]), sigma[2]);
-        for (i_time in 1:N_full) {
-          y_rep[i_time, 2] = lognormal_rng(log(sol[i_time][2]), sigma[2]);
+        y0_pred[2] = lognormal_rng(log(z_init[2]), sigma[2]);
+        for (i_time in 1:N_pred) {
+          y_pred[i_time, 2] = lognormal_rng(log(z_pred[i_time, 2]), sigma[2]);
         }
       }
 
@@ -298,11 +255,13 @@
         real<lower=0> RUE;
         real<lower=0> kappa;
         real<lower=0> r;
-        vector<lower=0>[1] z_init; // initial state
+        real<lower=0> z0_B; // initial state of B
         array[1] real<lower=0> sigma; // measurement errors
       }
       
       transformed parameters {
+        vector[1] z_init; // initial states
+        z_init[1] = z0_B;
         array[3] real theta = {RUE, kappa, r};
         array[N] vector[1] sol = ode_euler(z_init, t0, ts, dt, theta, forcing_times, forcing_data);
         array[N, 1] real z;
@@ -323,28 +282,17 @@
         sigma[1] ~ normal(0, 10);
       
         // Initial condition priors and likelihood
-        z_init[1] ~ normal(5, 5);
+        z0_B ~ normal(5, 5);
         if (y_init_obs[1]) y_init[1] ~ normal(z_init[1], sigma[1]);
       
         // Observation likelihood
         y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma[1]);
       }
-      
-      generated quantities {
-        array[1] real y_init_rep;
-        array[N, 1] real y_rep;
-      
-        // B
-        y_init_rep[1] = normal_rng(z_init[1], sigma[1]);
-        for (i_time in 1:N) {
-          y_rep[i_time, 1] = normal_rng(z[i_time, 1], sigma[1]);
-        }
-      }
 
 ---
 
     Code
-      writeLines(render(dep_model(), odebox_ode_ckrk(), dep_likelihood(), "none"))
+      writeLines(render(dep_model(), odebox_ode_ckrk(), dep_likelihood()))
     Output
       functions {
         // Multi-variable linear interpolation function for forcing variables
@@ -412,11 +360,17 @@
         real<lower=0> a;
         real<lower=0> s;
         real Tb;
-        vector<lower=0>[3] z_init; // initial state
+        real<lower=0> z0_C; // initial state of C
+        real<lower=0> z0_L; // initial state of L
+        real<lower=0> z0_TT; // initial state of TT
         array[3] real<lower=0> sigma; // measurement errors
       }
       
       transformed parameters {
+        vector[3] z_init; // initial states
+        z_init[1] = z0_C;
+        z_init[2] = z0_L;
+        z_init[3] = z0_TT;
         array[3] real theta = {a, s, Tb};
         array[N] vector[3] sol = ode_ckrk_tol(dep, z_init, t0, ts, rel_tol, abs_tol, max_num_steps, theta, forcing_times, forcing_data);
         array[N, 3] real z;
@@ -439,20 +393,16 @@
         sigma[3] ~ normal(0, 50);
       
         // Initial condition priors and likelihood
-        z_init[1] ~ normal(0, 1);
+        z0_C ~ normal(0, 1);
         if (y_init_obs[1]) y_init[1] ~ normal(z_init[1], sigma[1]);
-        z_init[2] ~ normal(0, 1);
+        z0_L ~ normal(0, 1);
         if (y_init_obs[2]) y_init[2] ~ normal(z_init[2], sigma[2]);
-        z_init[3] ~ normal(0, 10);
+        z0_TT ~ normal(0, 10);
         if (y_init_obs[3]) y_init[3] ~ normal(z_init[3], sigma[3]);
       
         // Observation likelihood
         y[y_idx[1:N_y[1], 1], 1] ~ normal(z[y_idx[1:N_y[1], 1], 1], sigma[1]);
         y[y_idx[1:N_y[2], 2], 2] ~ normal(z[y_idx[1:N_y[2], 2], 2], sigma[2]);
         y[y_idx[1:N_y[3], 3], 3] ~ normal(z[y_idx[1:N_y[3], 3], 3], sigma[3]);
-      }
-      
-      generated quantities {
-        // No posterior predictive samples requested
       }
 

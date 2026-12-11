@@ -4,13 +4,13 @@
 lv_model <- function() {
   odebox_create_model(
     name = "lv",
-    state = list(
+    states = list(
       odebox_create_state("u", "Prey", "individuals", ~ (alpha - beta * v) * u,
                           initial = "lognormal(log(30), 1)"),
       odebox_create_state("v", "Predator", "individuals", ~ (-gamma + delta * u) * v,
                           initial = "lognormal(log(5), 1)")
     ),
-    parms = list(
+    parameters = list(
       odebox_create_parameter("alpha", "Prey growth rate", "1/time", "normal(1, 0.5)", "<lower=0>"),
       odebox_create_parameter("beta", "Predation rate", "1/time", "normal(0.05, 0.05)", "<lower=0>"),
       odebox_create_parameter("gamma", "Predator death rate", "1/time", "normal(1, 0.5)", "<lower=0>"),
@@ -30,11 +30,11 @@ lv_likelihood <- function() {
 rue_model <- function() {
   odebox_create_model(
     name = "rue",
-    state = list(
+    states = list(
       odebox_create_state("B", "Biomass", "g/m2", ~ RUE * (1 - exp(-kappa * B)) * radiation - r * B,
                           initial = "normal(5, 5)")
     ),
-    parms = list(
+    parameters = list(
       odebox_create_parameter("RUE", "Radiation use efficiency", "g/MJ", "normal(1.4, 0.3)", "<lower=0>"),
       odebox_create_parameter("kappa", "Extinction coefficient", "-", "normal(0.5, 0.1)", "<lower=0>"),
       odebox_create_parameter("r", "Senescence rate", "1/day", "normal(0.015, 0.005)", "<lower=0>")
@@ -55,12 +55,12 @@ rue_likelihood <- function() {
 dep_model <- function() {
   odebox_create_model(
     name = "dep",
-    state = list(
+    states = list(
       odebox_create_state("C", "Canopy", "-", ~ 0.5 * d(L), initial = "normal(0, 1)"),
       odebox_create_state("L", "Leaf area", "m2/m2", ~ a * d(TT) - s * L, initial = "normal(0, 1)"),
       odebox_create_state("TT", "Thermal time", "Cd", ~ fmax(Temp - Tb, 0), initial = "normal(0, 10)")
     ),
-    parms = list(
+    parameters = list(
       odebox_create_parameter("a", "Leaf area per degree-day", "m2/m2/Cd", "normal(0.01, 0.005)", "<lower=0>"),
       odebox_create_parameter("s", "Senescence rate", "1/day", "normal(0.02, 0.01)", "<lower=0>"),
       odebox_create_parameter("Tb", "Base temperature", "C", "normal(2, 1)")

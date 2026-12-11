@@ -1,8 +1,8 @@
 test_that("constructors return classed objects", {
   m <- lv_model()
   expect_s3_class(m, "odebox_model")
-  expect_s3_class(m$state[[1]], "odebox_state")
-  expect_s3_class(m$parms[[1]], "odebox_parameter")
+  expect_s3_class(m$states[[1]], "odebox_state")
+  expect_s3_class(m$parameters[[1]], "odebox_parameter")
   expect_s3_class(rue_model()$forcing[[1]], "odebox_forcing")
 })
 
@@ -43,6 +43,14 @@ test_that("initial is a known value or a prior, and its bounds are checked", {
   }
 })
 
+test_that("a name may not clash with the initial state of a state, z0_<state>", {
+  st <- odebox_create_state("W", "Weight", "g", ~ z0_W * W, initial = "normal(1, 1)")
+  expect_error(
+    odebox_create_model("m", list(st), list(odebox_create_parameter("z0_W", "Rate", "-", "normal(0, 1)"))),
+    "'z0_W' is the name of the initial state of W"
+  )
+})
+
 test_that("equations must be one-sided formulas", {
   expect_error(odebox_create_state("x", "x", "-", "k * x"), "one-sided formula")
   expect_error(odebox_create_state("x", "x", "-", y ~ k * x), "one-sided formula")
@@ -60,8 +68,8 @@ test_that("d() references are resolved in dependency order", {
 test_that("function names ending in d are not read as d() references", {
   m <- odebox_create_model(
     "r",
-    state = list(odebox_create_state("x", "x", "-", ~ round(x) - fmod(x, k) - k * x, initial = 1)),
-    parms = list(odebox_create_parameter("k", "k", "-", "normal(0, 1)"))
+    states = list(odebox_create_state("x", "x", "-", ~ round(x) - fmod(x, k) - k * x, initial = 1)),
+    parameters = list(odebox_create_parameter("k", "k", "-", "normal(0, 1)"))
   )
   code <- odebox_render_odefun(m)
   expect_true(any(grepl("dzdt[1] = round(x) - fmod(x, k) - k * x;", code, fixed = TRUE)))
@@ -100,11 +108,11 @@ test_that("the model checks its components and that every name is distinct", {
   r <- odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)")
 
   m <- odebox_create_model("growth", st, list(r))
-  expect_length(m$state, 1)
+  expect_length(m$states, 1)
 
   expect_error(odebox_create_model("growth", list(r), list(r)),
-               "Element 1 of `state` is not an object from odebox_create_state")
-  expect_error(odebox_create_model("growth", "B", list(r)), "`state` must be a list")
+               "Element 1 of `states` is not an object from odebox_create_state")
+  expect_error(odebox_create_model("growth", "B", list(r)), "`states` must be a list")
   expect_error(odebox_create_model("wheat-model", list(st), list(r)), "not a valid Stan identifier")
   expect_error(odebox_create_model("sigma", list(st), list(r)), "reserved")
 
@@ -117,4 +125,10 @@ test_that("the model checks its components and that every name is distinct", {
                "'r' \\(a parameter, a forcing variable\\)")
   expect_error(odebox_create_model("m", list(st), list(r), functions = list(r = function(x) x)),
                "'r' \\(a parameter, a helper function\\)")
+})
+
+test_that("the model keeps its states and parameters under those names", {
+  m <- lv_model()
+  expect_named(m, c("name", "states", "parameters", "forcing", "functions"))
+  expect_error(odebox_create_model("m", states = list(), parameters = list(1)), "Element 1 of `parameters`")
 })

@@ -4,16 +4,16 @@
 \alias{odebox_create_model}
 \title{Create an odebox ODE model object}
 \usage{
-odebox_create_model(name, state, parms, forcing = NULL, functions = NULL)
+odebox_create_model(name, states, parameters, forcing = NULL, functions = NULL)
 }
 \arguments{
 \item{name}{Name of the model, used as the name of the ODE function in the
 Stan code (a valid Stan identifier)}
 
-\item{state}{List of state variables (from \code{\link[=odebox_create_state]{odebox_create_state()}}), in the
-order of the state vector}
+\item{states}{List of state variables (from \code{\link[=odebox_create_state]{odebox_create_state()}}), in
+the order of the state vector}
 
-\item{parms}{List of parameters (from \code{\link[=odebox_create_parameter]{odebox_create_parameter()}})}
+\item{parameters}{List of parameters (from \code{\link[=odebox_create_parameter]{odebox_create_parameter()}})}
 
 \item{forcing}{Optional list of forcing variables (from
 \code{\link[=odebox_create_forcing]{odebox_create_forcing()}})}

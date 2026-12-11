@@ -4,24 +4,17 @@
 \alias{odebox_render_stan}
 \title{Render complete Stan model using odebox framework}
 \usage{
-odebox_render_stan(
-  model,
-  solver = NULL,
-  data_block = NULL,
-  likelihood = NULL,
-  include_predictions = "fitted"
-)
+odebox_render_stan(model, solver, likelihood)
 }
 \arguments{
 \item{model}{Model object created with odebox_create_model}
 
 \item{solver}{Solver object created with odebox_ode_rk45(), odebox_ode_bdf(), etc.}
 
-\item{data_block}{Optional custom data block (uses default if NULL)}
-
-\item{likelihood}{Optional likelihood object from odebox_create_likelihood}
-
-\item{include_predictions}{Character string specifying prediction type: "none", "fitted", or "full"}
+\item{likelihood}{Likelihood object from odebox_create_likelihood}
+}
+\value{
+A character vector of Stan code lines
 }
 \description{
 Generates the Stan program that \code{\link[=odebox_fit]{odebox_fit()}} compiles and samples. Use it
