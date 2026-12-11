@@ -112,10 +112,16 @@ odebox_check_uniform_bounds <- function(name, prior, constraints) {
 
 #' Create an odebox ODE model object
 #'
-#' @param name Name of the ODE function
-#' @param state List of state variables (from odebox_create_state)
-#' @param parms List of parameters (from odebox_create_parameter)
-#' @param forcing List of forcing variables (from odebox_create_forcing)
+#' Every name in the model (the model's own, states, parameters, forcing
+#' variables and helper functions) must be distinct.
+#'
+#' @param name Name of the model, used as the name of the ODE function in the
+#'   Stan code (a valid Stan identifier)
+#' @param state List of state variables (from [odebox_create_state()]), in the
+#'   order of the state vector
+#' @param parms List of parameters (from [odebox_create_parameter()])
+#' @param forcing Optional list of forcing variables (from
+#'   [odebox_create_forcing()])
 #' @param functions Optional named list of helper functions that rate
 #'   equations can call: R functions, translated to Stan, or objects from
 #'   [odebox_create_function()]. The list names are the function names, e.g.
@@ -123,13 +129,54 @@ odebox_check_uniform_bounds <- function(name, prior, constraints) {
 #'   for what R code can be translated.
 #' @export
 odebox_create_model <- function(name, state, parms, forcing = NULL, functions = NULL) {
+  odebox_check_name(name, "Model", reserved = union(odebox_function_reserved, odebox_program_reserved))
+  state <- odebox_check_components(state, "state", "odebox_state", "odebox_create_state")
+  parms <- odebox_check_components(parms, "parms", "odebox_parameter", "odebox_create_parameter")
+  forcing <- odebox_check_components(forcing, "forcing", "odebox_forcing", "odebox_create_forcing")
+  functions <- odebox_prepare_functions(functions)
+
+  # One namespace in the Stan code: every name must be distinct
+  all_names <- c(
+    stats::setNames(name, "the model"),
+    stats::setNames(vapply(state, function(x) x$name, character(1)), rep("a state", length(state))),
+    stats::setNames(vapply(parms, function(x) x$name, character(1)), rep("a parameter", length(parms))),
+    stats::setNames(vapply(forcing %||% list(), function(x) x$name, character(1)),
+                    rep("a forcing variable", length(forcing))),
+    stats::setNames(names(functions) %||% character(0), rep("a helper function", length(functions)))
+  )
+  dup <- unique(all_names[duplicated(all_names)])
+  if (length(dup) > 0) {
+    uses <- vapply(dup, function(nm) {
+      paste0("'", nm, "' (", paste(names(all_names)[all_names == nm], collapse = ", "), ")")
+    }, character(1))
+    stop("Names in a model must be distinct; used more than once: ", paste(uses, collapse = "; "),
+         ".", call. = FALSE)
+  }
+
   structure(list(
     name = name,
     state = state,
     parms = parms,
     forcing = forcing,
-    functions = odebox_prepare_functions(functions)
+    functions = functions
   ), class = "odebox_model")
+}
+
+# Check that a model component is a list of objects of one class; a single
+# object is wrapped in a list
+odebox_check_components <- function(x, arg, class, constructor) {
+  if (is.null(x)) return(NULL)
+  if (inherits(x, class)) return(list(x))
+  if (!is.list(x) || inherits(x, c("odebox_state", "odebox_parameter", "odebox_forcing"))) {
+    stop("`", arg, "` must be a list of objects from ", constructor, "().", call. = FALSE)
+  }
+  for (i in seq_along(x)) {
+    if (!inherits(x[[i]], class)) {
+      stop("Element ", i, " of `", arg, "` is not an object from ", constructor, "().",
+           call. = FALSE)
+    }
+  }
+  unname(x)
 }
 
 # Regular expression for d(<name>) that does not match inside other names,

@@ -7,13 +7,16 @@
 odebox_create_model(name, state, parms, forcing = NULL, functions = NULL)
 }
 \arguments{
-\item{name}{Name of the ODE function}
+\item{name}{Name of the model, used as the name of the ODE function in the
+Stan code (a valid Stan identifier)}
 
-\item{state}{List of state variables (from odebox_create_state)}
+\item{state}{List of state variables (from \code{\link[=odebox_create_state]{odebox_create_state()}}), in the
+order of the state vector}
 
-\item{parms}{List of parameters (from odebox_create_parameter)}
+\item{parms}{List of parameters (from \code{\link[=odebox_create_parameter]{odebox_create_parameter()}})}
 
-\item{forcing}{List of forcing variables (from odebox_create_forcing)}
+\item{forcing}{Optional list of forcing variables (from
+\code{\link[=odebox_create_forcing]{odebox_create_forcing()}})}
 
 \item{functions}{Optional named list of helper functions that rate
 equations can call: R functions, translated to Stan, or objects from
@@ -22,5 +25,6 @@ equations can call: R functions, translated to Stan, or objects from
 for what R code can be translated.}
 }
 \description{
-Create an odebox ODE model object
+Every name in the model (the model's own, states, parameters, forcing
+variables and helper functions) must be distinct.
 }

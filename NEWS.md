@@ -72,6 +72,10 @@ driven by forcing data.
   which was wrong for times such as 2.5.
 * The deSolve export ignored `d()` references and forcing.
 * Names are checked as valid Stan identifiers and against reserved names.
+* `odebox_create_model()` checks that every name in the model (the model,
+  states, parameters, forcing variables and helpers) is distinct, and that its
+  components come from their constructors; such clashes used to fail later in
+  Stan's compiler.
 
 ## Other changes
 

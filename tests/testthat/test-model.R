@@ -73,3 +73,27 @@ test_that("uniform priors without matching bounds give a warning", {
   expect_no_warning(odebox_create_parameter("m", "m", "-", "uniform(20, 60)", "<lower=20.0,upper=60>"))
   expect_no_warning(odebox_create_parameter("m", "m", "-", "normal(0, 1)"))
 })
+
+test_that("the model checks its components and that every name is distinct", {
+  st <- odebox_create_state("B", "Biomass", "g/m2", ~ r * B)
+  r <- odebox_create_parameter("r", "Rate", "1/day", "normal(0.1, 0.05)")
+
+  m <- odebox_create_model("growth", st, list(r))
+  expect_length(m$state, 1)
+
+  expect_error(odebox_create_model("growth", list(r), list(r)),
+               "Element 1 of `state` is not an object from odebox_create_state")
+  expect_error(odebox_create_model("growth", "B", list(r)), "`state` must be a list")
+  expect_error(odebox_create_model("wheat-model", list(st), list(r)), "not a valid Stan identifier")
+  expect_error(odebox_create_model("sigma", list(st), list(r)), "reserved")
+
+  expect_error(odebox_create_model("B", list(st), list(r)),
+               "'B' \\(the model, a state\\)")
+  expect_error(odebox_create_model("m", list(st, st), list(r)), "'B' \\(a state, a state\\)")
+  expect_error(odebox_create_model("m", list(st), list(r, odebox_create_parameter("B", "x", "-", "normal(0, 1)"))),
+               "'B' \\(a state, a parameter\\)")
+  expect_error(odebox_create_model("m", list(st), list(r), forcing = list(odebox_create_forcing("r"))),
+               "'r' \\(a parameter, a forcing variable\\)")
+  expect_error(odebox_create_model("m", list(st), list(r), functions = list(r = function(x) x)),
+               "'r' \\(a parameter, a helper function\\)")
+})
