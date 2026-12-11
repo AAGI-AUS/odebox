@@ -96,14 +96,15 @@ odebox_fit <- function(model, likelihood, solver = odebox_ode_rk45(), data, time
   if (!inherits(solver, "odeboxOdeSolver")) {
     stop("solver must be created with odebox_ode_rk45(), odebox_ode_euler(), etc.", call. = FALSE)
   }
-  odebox_require_cmdstan()
 
+  # Check the inputs before CmdStan, so mistakes are reported either way
   stan_data <- odebox_prepare_data(
     model, data, time = time, state_mapping = state_mapping,
     initial_conditions = initial_conditions, forcing_data = forcing_data,
     forcing_mapping = forcing_mapping, solver = solver, t0 = t0, verbose = FALSE
   )
   code <- odebox_render_stan(model, solver, likelihood)
+  odebox_require_cmdstan()
   stan_model <- odebox_compile(code, verbose)
 
   fit <- stan_model$sample(data = stan_data, init = init, ...)

@@ -51,7 +51,7 @@ articles:
 
 reference:
   - title: Build a model
-    desc: Declare the states, parameters, forcing variables and custom functions,
+    desc: Declare the states, parameters, forcing variables and helper functions,
       combine them into a model, and describe how each state is observed.
     contents:
       - odebox_create_state
