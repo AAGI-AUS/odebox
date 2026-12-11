@@ -48,7 +48,7 @@ Where:
   (Beer's law)
 - $\kappa$ = light extinction coefficient (dimensionless)
 - $\mathrm{LAI}$ = green leaf area index (m² of green leaf per m² of ground)
-- $\mathrm{LAR}$ = leaf area ratio, the leaf area per unit of shoot biomass (m²/g)
+- $\mathrm{LAR}$ = leaf area ratio, the leaf area per unit of above-ground biomass (m²/g)
 - $g(t)$ = green fraction of the canopy: close to 1 early in the season, falling
   to 0 around the onset of senescence $t_{\mathrm{sen}}$ (day), over about two
   weeks
@@ -135,7 +135,7 @@ biomass_plot <- ggplot() +
   geom_line(data = wheat_full, aes(day, biomass_true), colour = "#4D4D4D",
             linetype = "dashed") +
   geom_point(data = wheat_data, aes(day, biomass), colour = "#2E4D50", size = 2) +
-  labs(title = "Wheat biomass", x = "Day after sowing",
+  labs(title = "Above-ground biomass", x = "Day after sowing",
        y = "Above-ground biomass (g/m²)")
 
 radiation_plot / biomass_plot
@@ -260,9 +260,8 @@ wheat_model <- odebox_create_model(
 
 ## Choose a solver and specify the likelihood
 
-The data were simulated with daily steps, so we fit with a fixed-step Euler
-solver and a one-day step. The step size is passed to Stan as data, so trying a
-smaller `dt` does not recompile the model.
+We fit with a fixed-step Euler solver and a one-day step. The step size is
+passed to Stan as data, so trying a smaller `dt` does not recompile the model.
 
 The measurement error is multiplicative: its size grows with the biomass. A
 lognormal likelihood matches this. A normal likelihood, with an error of
