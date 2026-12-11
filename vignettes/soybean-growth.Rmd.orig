@@ -314,8 +314,8 @@ In plot `1988P6`, the leaf weight is still rising at the last sample (from
 so the data do not show the maximum. Least squares still gives one value,
 `r round(p6_cmp$K_nls)` g, far above any other plot. odebox gives a range: the
 maximum lies somewhere between `r round(p6_cmp$K_lower, 1)` and
-`r round(p6_cmp$K_upper, 1)` g (90% interval), which says the data cannot pin
-it down. In plot `1988P5`, which levels off within the data, both methods agree:
+`r round(p6_cmp$K_upper, 1)` g (90% interval). The wide interval shows that
+the data are not enough to estimate it precisely. In plot `1988P5`, which levels off within the data, both methods agree:
 `r round(p5_cmp$K_odebox, 1)` and `r round(p5_cmp$K_nls, 1)` g.
 
 ```{r plot-p5-p6, fig.height=4, fig.cap='Plot 1988P5 levels off within the data, and the two fits agree. Plot 1988P6 is still rising at day 77: least squares follows the last jump to a single high plateau, while the odebox interval widens to show that the plateau is unknown. Dotted line: the last sample (day 77). The y-axis is cut at 50 g.'}
@@ -358,8 +358,8 @@ The workflow was:
 
 Starting at planting, before the first sample, needs only a prior on the
 starting value. Fitting the same model to many plots reuses the compiled
-program, and where the data cannot pin a parameter down, the posterior
-interval says so.
+program. Where the data are not enough to estimate a parameter precisely, its
+posterior interval is wide.
 
 # References
 

@@ -232,10 +232,10 @@ after the last one.
 ``` r
 predict(fit, times = c(7, 77, 84, 91))
 #>   Time state        mean       lower       upper pred_lower pred_upper
-#> 1    7     W  0.05561375  0.03186183  0.07972146 -0.9201857  0.9486893
-#> 2   77     W 17.74447573 16.96970280 18.48887750 16.4766660 18.9700343
-#> 3   84     W 18.55990220 17.58049450 19.51479020 17.1679850 19.9886855
-#> 4   91     W 18.94080139 17.83603655 20.02047975 17.4144435 20.3800889
+#> 1    7     W  0.05561375  0.03186183  0.07972146 -0.9152618   1.008825
+#> 2   77     W 17.74447573 16.96970280 18.48887750 16.5064719  18.956962
+#> 3   84     W 18.55990220 17.58049450 19.51479020 17.1254393  19.840166
+#> 4   91     W 18.94080139 17.83603655 20.02047975 17.4593526  20.363894
 ```
 
 # Fitting every plot
@@ -371,8 +371,8 @@ In plot `1988P6`, the leaf weight is still rising at the last sample (from
 so the data do not show the maximum. Least squares still gives one value,
 164 g, far above any other plot. odebox gives a range: the
 maximum lies somewhere between 20.4 and
-58.5 g (90% interval), which says the data cannot pin
-it down. In plot `1988P5`, which levels off within the data, both methods agree:
+58.5 g (90% interval). The wide interval shows that
+the data are not enough to estimate it precisely. In plot `1988P5`, which levels off within the data, both methods agree:
 17.8 and 17.7 g.
 
 
@@ -421,8 +421,8 @@ The workflow was:
 
 Starting at planting, before the first sample, needs only a prior on the
 starting value. Fitting the same model to many plots reuses the compiled
-program, and where the data cannot pin a parameter down, the posterior
-interval says so.
+program. Where the data are not enough to estimate a parameter precisely, its
+posterior interval is wide.
 
 # References
 
