@@ -49,9 +49,9 @@ Where:
 - $\kappa$ = light extinction coefficient (dimensionless)
 - $\mathrm{LAI}$ = green leaf area index (m² of green leaf per m² of ground)
 - $\mathrm{LAR}$ = leaf area ratio, the leaf area per unit of above-ground biomass (m²/g)
-- $g(t)$ = green fraction of the canopy: close to 1 early in the season, falling
-  to 0 around the onset of senescence $t_{\mathrm{sen}}$ (day), over about two
-  weeks
+- $g(t)$ = green fraction of the canopy, a decreasing logistic curve: close to 1
+  early in the season, 0.5 at the onset of senescence $t_{\mathrm{sen}}$ (day),
+  and close to 0 about three weeks later
 
 Senescence reduces the green canopy, not the biomass: as $g(t)$ falls, the
 crop intercepts less light, and biomass levels off at maturity. The model has
@@ -162,7 +162,7 @@ green_function <- odebox_create_function(
   definition = "Green fraction of the canopy",
   units = "-",
   arguments = c("t", "t_sen"),
-  equation = ~ inv_logit(-(t - t_sen) / 7)
+  equation = ~ 1 / (1 + exp((t - t_sen) / 7))
 )
 
 lai_function <- odebox_create_function(
@@ -181,11 +181,6 @@ f_int_function <- odebox_create_function(
   equation = ~ 1 - exp(-kappa * LAI)
 )
 ```
-
-`inv_logit()` is Stan's name for the logistic function $1 / (1 + e^{-x})$
-(`plogis()` in R), so `green` is the $g(t)$ of the model description.
-Equations can use Stan's function names; odebox supplies R versions of them
-when the model runs in deSolve.
 
 odebox translates each equation to Stan. Printing a helper shows the result:
 
@@ -327,17 +322,17 @@ wheat_fit
 #> # A tibble: 5 × 8
 #>   variable     mean     sd       q5      q95  rhat ess_bulk ess_tail
 #>   <chr>       <dbl>  <dbl>    <dbl>    <dbl> <dbl>    <dbl>    <dbl>
-#> 1 RUE        1.10   0.115    0.939    1.31    1.00     922.    1144.
-#> 2 kappa      0.454  0.0578   0.362    0.551   1.00     914.    1110.
-#> 3 t_sen    124.     3.37   119.     130.      1.00    1477.    1367.
-#> 4 z0_B      14.7    0.594   13.7     15.7     1.00    1552.    1736.
-#> 5 sigma_B    0.0709 0.0131   0.0532   0.0953  1.00    1985.    1952.
+#> 1 RUE        1.10   0.111    0.940    1.30    1.00    1195.    1992.
+#> 2 kappa      0.455  0.0558   0.366    0.549   1.00    1175.    1828.
+#> 3 t_sen    124.     3.37   119.     130.      1.00    1608.    1728.
+#> 4 z0_B      14.7    0.574   13.8     15.7     1.00    1723.    2172.
+#> 5 sigma_B    0.0706 0.0126   0.0535   0.0932  1.00    1728.    1808.
 ```
 
 
 
-The posterior means and 90% credible intervals are RUE 1.10 [0.94, 1.31] g/MJ,
-$\kappa$ 0.45 [0.36, 0.55] and $t_{\mathrm{sen}}$ 124 [119, 130] days.
+The posterior means and 90% credible intervals are RUE 1.10 [0.94, 1.30] g/MJ,
+$\kappa$ 0.46 [0.37, 0.55] and $t_{\mathrm{sen}}$ 124 [119, 130] days.
 All three intervals cover the true values
 used to simulate the data (RUE = 1.0 g/MJ, $\kappa$ = 0.5 and
 $t_{\mathrm{sen}}$ = 125 days).
@@ -382,11 +377,11 @@ weather without refitting. Here, a season with 30% less radiation every day:
 
 
 ``` r
-dull_season <- transform(wheat_radiation, radiation = 0.7 * radiation)
+low_radiation <- transform(wheat_radiation, radiation = 0.7 * radiation)
 
 scenarios <- rbind(
   data.frame(predict(wheat_fit, type = "full"), season = "Observed weather"),
-  data.frame(predict(wheat_fit, type = "full", newforcing = dull_season),
+  data.frame(predict(wheat_fit, type = "full", newforcing = low_radiation),
              season = "30% less radiation")
 )
 scenarios$season <- factor(scenarios$season,

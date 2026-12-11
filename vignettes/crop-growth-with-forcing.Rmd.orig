@@ -61,9 +61,9 @@ Where:
 - $\kappa$ = light extinction coefficient (dimensionless)
 - $\mathrm{LAI}$ = green leaf area index (m² of green leaf per m² of ground)
 - $\mathrm{LAR}$ = leaf area ratio, the leaf area per unit of above-ground biomass (m²/g)
-- $g(t)$ = green fraction of the canopy: close to 1 early in the season, falling
-  to 0 around the onset of senescence $t_{\mathrm{sen}}$ (day), over about two
-  weeks
+- $g(t)$ = green fraction of the canopy, a decreasing logistic curve: close to 1
+  early in the season, 0.5 at the onset of senescence $t_{\mathrm{sen}}$ (day),
+  and close to 0 about three weeks later
 
 Senescence reduces the green canopy, not the biomass: as $g(t)$ falls, the
 crop intercepts less light, and biomass levels off at maturity. The model has
@@ -151,7 +151,7 @@ green_function <- odebox_create_function(
   definition = "Green fraction of the canopy",
   units = "-",
   arguments = c("t", "t_sen"),
-  equation = ~ inv_logit(-(t - t_sen) / 7)
+  equation = ~ 1 / (1 + exp((t - t_sen) / 7))
 )
 
 lai_function <- odebox_create_function(
@@ -170,11 +170,6 @@ f_int_function <- odebox_create_function(
   equation = ~ 1 - exp(-kappa * LAI)
 )
 ```
-
-`inv_logit()` is Stan's name for the logistic function $1 / (1 + e^{-x})$
-(`plogis()` in R), so `green` is the $g(t)$ of the model description.
-Equations can use Stan's function names; odebox supplies R versions of them
-when the model runs in deSolve.
 
 odebox translates each equation to Stan. Printing a helper shows the result:
 
@@ -336,11 +331,11 @@ Because the forcing is data, the fitted model can predict biomass under other
 weather without refitting. Here, a season with 30% less radiation every day:
 
 ```{r new-weather, out.width="100%", fig.cap="With 30% less radiation, predicted biomass at maturity falls by more than half. No refit is needed."}
-dull_season <- transform(wheat_radiation, radiation = 0.7 * radiation)
+low_radiation <- transform(wheat_radiation, radiation = 0.7 * radiation)
 
 scenarios <- rbind(
   data.frame(predict(wheat_fit, type = "full"), season = "Observed weather"),
-  data.frame(predict(wheat_fit, type = "full", newforcing = dull_season),
+  data.frame(predict(wheat_fit, type = "full", newforcing = low_radiation),
              season = "30% less radiation")
 )
 scenarios$season <- factor(scenarios$season,
@@ -357,11 +352,11 @@ ggplot(scenarios, aes(day, mean, colour = season, fill = season)) +
 ```{r maturity, include = FALSE}
 at_maturity <- scenarios[scenarios$day == max(scenarios$day), ]
 B_obs <- at_maturity$mean[at_maturity$season == "Observed weather"]
-B_dull <- at_maturity$mean[at_maturity$season == "30% less radiation"]
+B_low <- at_maturity$mean[at_maturity$season == "30% less radiation"]
 ```
 
 Predicted biomass at maturity falls from `r round(B_obs, -1)` to
-`r round(B_dull, -1)` g/m², a drop of `r round(100 * (1 - B_dull / B_obs))`%:
+`r round(B_low, -1)` g/m², a drop of `r round(100 * (1 - B_low / B_obs))`%:
 more than the 30% cut in radiation, because slower early growth leaves less leaf
 area to intercept light later.
 
