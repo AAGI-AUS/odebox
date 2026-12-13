@@ -36,5 +36,5 @@ odebox_render_desolve(model, name = NULL, forcing_data = NULL, time = "time")
 ## Details
 
 Helper functions run in R from their `equation`
-([`odebox_create_function()`](https://aagi-aus.github.io/odebox/reference/odebox_create_function.md)),
+([`odebox_create_function()`](https://jafernandez01.github.io/odebox/reference/odebox_create_function.md)),
 so a helper whose body is written in Stan needs an `equation` too.

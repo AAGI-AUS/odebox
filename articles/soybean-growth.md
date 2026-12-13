@@ -168,7 +168,7 @@ soy_likelihood <- odebox_create_likelihood(list(
 
 ## Fitting one plot
 
-[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
 takes the model, the likelihood and an ODE solver, plus the data. Here
 we fit plot `1988F1` from planting, `t0 = 0` (the default, written out
 here for clarity). All its samples, from day 14 on, are observations. By
@@ -421,15 +421,15 @@ cut at 50 g.
 The workflow was:
 
 1.  define the state, its rate equation and its starting value
-    ([`odebox_create_state()`](https://aagi-aus.github.io/odebox/reference/odebox_create_state.md));
+    ([`odebox_create_state()`](https://jafernandez01.github.io/odebox/reference/odebox_create_state.md));
 2.  define the parameters and their priors
-    ([`odebox_create_parameter()`](https://aagi-aus.github.io/odebox/reference/odebox_create_parameter.md));
+    ([`odebox_create_parameter()`](https://jafernandez01.github.io/odebox/reference/odebox_create_parameter.md));
 3.  combine them into a model
-    ([`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md));
+    ([`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md));
 4.  describe the measurements
-    ([`odebox_create_likelihood()`](https://aagi-aus.github.io/odebox/reference/odebox_create_likelihood.md));
+    ([`odebox_create_likelihood()`](https://jafernandez01.github.io/odebox/reference/odebox_create_likelihood.md));
 5.  fit
-    ([`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)),
+    ([`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)),
     then summarise, plot and predict.
 
 Starting at planting, before the first sample, needs only a prior on the

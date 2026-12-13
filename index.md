@@ -18,7 +18,7 @@ are installed separately:
 install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
 cmdstanr::install_cmdstan()
 
-remotes::install_github("AAGI-AUS/odebox")
+remotes::install_github("jafernandez01/odebox")
 ```
 
 ## Getting started
@@ -48,7 +48,7 @@ As odebox acts as an interface to Stan, please additionally cite:
 ## License
 
 This package is licensed under the [GNU General Public License
-(GPL)](https://aagi-aus.github.io/odebox/LICENSE.md) (\>= 3). It
+(GPL)](https://jafernandez01.github.io/odebox/LICENSE.md) (\>= 3). It
 includes code adapted from odemodeling under the BSD 3-Clause License;
 see `inst/COPYRIGHTS`.
 

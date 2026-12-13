@@ -85,7 +85,7 @@ head(wheat_radiation)
 `wheat_biomass` has weekly measurements of above-ground biomass from day
 7. They were simulated from the model above, starting from 15 g/m² on
 day 1, with a measurement error of about 8%
-([`?wheat_biomass`](https://aagi-aus.github.io/odebox/reference/wheat_biomass.md)
+([`?wheat_biomass`](https://jafernandez01.github.io/odebox/reference/wheat_biomass.md)
 gives the values used):
 
 ``` r
@@ -129,7 +129,7 @@ spring, and levels off as the canopy senesces.
 ### Define the forcing variable
 
 The forcing is declared by name. Its values are passed to
-[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
 as a data frame, `forcing_data`; between the daily values, odebox
 interpolates linearly.
 
@@ -421,12 +421,12 @@ less leaf area to intercept light later.
 This vignette:
 
 1.  declared a forcing variable
-    ([`odebox_create_forcing()`](https://aagi-aus.github.io/odebox/reference/odebox_create_forcing.md))
+    ([`odebox_create_forcing()`](https://jafernandez01.github.io/odebox/reference/odebox_create_forcing.md))
     and passed its daily values to
-    [`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+    [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
     as `forcing_data`;
 2.  declared helper functions
-    ([`odebox_create_function()`](https://aagi-aus.github.io/odebox/reference/odebox_create_function.md))
+    ([`odebox_create_function()`](https://jafernandez01.github.io/odebox/reference/odebox_create_function.md))
     and passed them to the model with `functions`; printing a helper
     shows its Stan translation;
 3.  used the ODE time `t` in an equation, for canopy senescence;

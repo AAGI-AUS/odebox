@@ -37,7 +37,7 @@ odebox_create_state(
 - initial:
 
   The state at the start time `t0` of
-  [`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md).
+  [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md).
   A number when it is known, e.g. `initial = 0` for thermal time at
   emergence: the solution then starts exactly there, and it needs no
   prior. A Stan prior string when it is estimated, e.g.
@@ -52,7 +52,7 @@ odebox_create_state(
   (zero is allowed). With a bound, the prior is cut at it, e.g.
   `initial = "normal(0.01, 0.01)"` with `"<lower=0>"`. When left out
   (`""`), they follow from the prior, as for
-  [`odebox_create_parameter()`](https://aagi-aus.github.io/odebox/reference/odebox_create_parameter.md)
+  [`odebox_create_parameter()`](https://jafernandez01.github.io/odebox/reference/odebox_create_parameter.md)
   (e.g. `"<lower=0>"` for a lognormal prior, none for a normal prior),
   and from the likelihood: a state with a logit or probit link is kept
   between 0 and 1.

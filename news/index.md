@@ -8,7 +8,7 @@ ecological models driven by forcing data.
 
 ### New features
 
-- [`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+- [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
   builds, compiles and samples a model in one call, and returns an
   `odebox_fit` object with
   [`print()`](https://rdrr.io/r/base/print.html),
@@ -26,9 +26,9 @@ ecological models driven by forcing data.
   any `times`, and under new forcing data (`newforcing`), without
   refitting. It returns credible intervals for the curve and prediction
   intervals for new observations.
-- [`odebox_stancode()`](https://aagi-aus.github.io/odebox/reference/odebox_stancode.md)
+- [`odebox_stancode()`](https://jafernandez01.github.io/odebox/reference/odebox_stancode.md)
   returns the generated Stan code of a fit.
-- [`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+- [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
   takes `init`, the sampler’s starting values, passed to cmdstanr
   (e.g. `init = function() list(r = 0.03)` to start a rate near its
   plausible values).
@@ -39,7 +39,7 @@ ecological models driven by forcing data.
   parameters, with
   `odebox_create_function(name, definition, units, arguments, equation)`,
   e.g. `equation = ~ 0.008 * B * green(t, t_sen)`, and passed to
-  [`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md)
+  [`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md)
   in a list, `functions = list(lai_function)`. odebox translates the
   equation to Stan (arithmetic, Stan’s mathematical functions, local
   variables within `~ { }` and `if`/`else`), orders the helpers so that
@@ -63,7 +63,7 @@ ecological models driven by forcing data.
 ### Breaking changes
 
 - Each state’s initial value is set by `initial` in
-  [`odebox_create_state()`](https://aagi-aus.github.io/odebox/reference/odebox_create_state.md),
+  [`odebox_create_state()`](https://jafernandez01.github.io/odebox/reference/odebox_create_state.md),
   which is required: a prior string when it is estimated, or a number
   when it is known (e.g. `initial = 0` for thermal time at emergence),
   in which case it is fixed and not a parameter. Its bounds are set by
@@ -72,7 +72,7 @@ ecological models driven by forcing data.
   estimated initial state is a parameter named `z0_<state>`
   (e.g. `z0_W`), in summaries and draws; it was the element `z_init[k]`
   of a vector.
-  [`odebox_create_likelihood()`](https://aagi-aus.github.io/odebox/reference/odebox_create_likelihood.md)
+  [`odebox_create_likelihood()`](https://jafernandez01.github.io/odebox/reference/odebox_create_likelihood.md)
   now describes the observations only, and rejects unknown fields:
   `init_error_prior` (which, when omitted, fell back to the prior on the
   measurement error) is no longer accepted. `error_prior` is renamed
@@ -82,21 +82,21 @@ ecological models driven by forcing data.
   (e.g. `sigma_W`) in summaries and draws; it was the element `sigma[k]`
   of an array.
 - Argument names are the same across functions:
-  - [`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md)
+  - [`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md)
     takes `states` and `parameters` (were `state` and `parms`), and the
     model object keeps them under those names.
   - Forcing data are `forcing_data` everywhere:
-    [`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)’s
+    [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)’s
     `forcing` is renamed. `forcing` in
-    [`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md)
+    [`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md)
     stays the list of forcing variables, as `states` and `parameters`
     are lists of their objects.
   - The time column is `time` everywhere:
-    [`odebox_prepare_data()`](https://aagi-aus.github.io/odebox/reference/odebox_prepare_data.md)
+    [`odebox_prepare_data()`](https://jafernandez01.github.io/odebox/reference/odebox_prepare_data.md)
     and
-    [`odebox_render_desolve()`](https://aagi-aus.github.io/odebox/reference/odebox_render_desolve.md)
+    [`odebox_render_desolve()`](https://jafernandez01.github.io/odebox/reference/odebox_render_desolve.md)
     rename `indep_col`. The data are `data`:
-    [`odebox_prepare_data()`](https://aagi-aus.github.io/odebox/reference/odebox_prepare_data.md)
+    [`odebox_prepare_data()`](https://jafernandez01.github.io/odebox/reference/odebox_prepare_data.md)
     renames `observations`.
 - The R6 solver classes (`odeboxOdeSolver`, `odeboxStanSolver`,
   `odeboxSimpleDtSolver`) are no longer exported; use the
@@ -106,19 +106,19 @@ ecological models driven by forcing data.
   shape. The probit link now uses `inv_Phi()` (it used the inverse
   link). The Poisson likelihood is removed until observations can be
   integers.
-- [`odebox_create_function()`](https://aagi-aus.github.io/odebox/reference/odebox_create_function.md)
+- [`odebox_create_function()`](https://jafernandez01.github.io/odebox/reference/odebox_create_function.md)
   takes `name`, `definition`, `units`, `arguments` and `equation` (a
   one-sided formula); `signature` and `body` are replaced by `stan`, a
   body in Stan. Helpers must be declared with it: `functions` in
-  [`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md)
+  [`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md)
   no longer accepts R functions. The `definition` is written as a
   comment in the Stan code.
-  [`odebox_render_desolve()`](https://aagi-aus.github.io/odebox/reference/odebox_render_desolve.md)
+  [`odebox_render_desolve()`](https://jafernandez01.github.io/odebox/reference/odebox_render_desolve.md)
   loses `functions`: helpers run in R from their `equation`.
-- [`odebox_render_stan()`](https://aagi-aus.github.io/odebox/reference/odebox_render_stan.md)
+- [`odebox_render_stan()`](https://jafernandez01.github.io/odebox/reference/odebox_render_stan.md)
   takes the model, solver and likelihood only, and returns the program
   that
-  [`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+  [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
   samples. It loses `data_block` and `include_predictions`: the program
   has no generated quantities, as predictions come from
   [`predict()`](https://rdrr.io/r/stats/predict.html).
@@ -129,11 +129,11 @@ ecological models driven by forcing data.
   `odebox_parameters_block()`, `odebox_render_generated_quantities()`,
   `odebox_render_odefun()` and `odebox_render_transformed_parameters()`.
   Use
-  [`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md),
+  [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md),
   or
-  [`odebox_render_stan()`](https://aagi-aus.github.io/odebox/reference/odebox_render_stan.md)
+  [`odebox_render_stan()`](https://jafernandez01.github.io/odebox/reference/odebox_render_stan.md)
   for the complete Stan program.
-- [`odebox_prepare_data()`](https://aagi-aus.github.io/odebox/reference/odebox_prepare_data.md)
+- [`odebox_prepare_data()`](https://jafernandez01.github.io/odebox/reference/odebox_prepare_data.md)
   gains `solver` and `t0` and loses `include_predictions` and `id_cols`
   (several series in one fit come in a later version). Its data list no
   longer has the daily grid `N_full`, `ts_full` and `obs_idx`.
@@ -148,9 +148,9 @@ ecological models driven by forcing data.
 - The start time was fixed at 0; it is now `t0` (`odebox_fit(t0 = )`),
   and an error is given if an observation is not after it.
 - Default settings of
-  [`odebox_ode_bdf()`](https://aagi-aus.github.io/odebox/reference/odebox_ode_bdf.md)
+  [`odebox_ode_bdf()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_bdf.md)
   and
-  [`odebox_ode_adams()`](https://aagi-aus.github.io/odebox/reference/odebox_ode_adams.md)
+  [`odebox_ode_adams()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_adams.md)
   generated `max_num_steps` as `1e+08`, which Stan rejects.
 - A parameter named `k` or `n` clashed with loop indices in the
   generated code.
@@ -172,7 +172,7 @@ ecological models driven by forcing data.
 - The deSolve export ignored `d()` references and forcing.
 - Names are checked as valid Stan identifiers and against reserved
   names.
-- [`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md)
+- [`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md)
   checks that every name in the model (the model, states, parameters,
   forcing variables and helpers) is distinct, and that its components
   come from their constructors; such clashes used to fail later in

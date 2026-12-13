@@ -13,17 +13,17 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/AAGI-AUS/odebox/blob/master/inst/CITATION)
+[`inst/CITATION`](https://github.com/jafernandez01/odebox/blob/v0.2.0/inst/CITATION)
 
 Fernandez J (2026). *odebox: Building and Fitting ODE Models in Stan*. R
-package version 0.2.0, <https://github.com/AAGI-AUS/odebox>.
+package version 0.2.0, <https://github.com/jafernandez01/odebox>.
 
     @Manual{,
       title = {{odebox}: Building and Fitting {ODE} Models in {Stan}},
       author = {Javier A. Fernandez},
       year = {2026},
       note = {R package version 0.2.0},
-      url = {https://github.com/AAGI-AUS/odebox},
+      url = {https://github.com/jafernandez01/odebox},
     }
 
 Carpenter B, Gelman A, Hoffman MD, Lee D, Goodrich B, Betancourt M,

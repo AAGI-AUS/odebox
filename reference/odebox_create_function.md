@@ -4,7 +4,7 @@ Helper functions keep rate equations short: a canopy's leaf area, a
 temperature response or a smooth switch can be written once and called
 from any rate equation or other helper. They are declared like states
 and parameters, and passed to
-[`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md)
+[`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md)
 in a list, `functions = list(lai_function, green_function)`.
 
 ## Usage
@@ -67,7 +67,7 @@ odebox_create_function(
 ## Value
 
 An `odebox_function` object, for the `functions` list of
-[`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md).
+[`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md).
 
 ## Writing the equation
 
@@ -102,10 +102,10 @@ Whole numbers are written as real numbers (`1` becomes `1.0`), so
 
 The same equation is used in R when the model is exported to deSolve
 with
-[`odebox_render_desolve()`](https://aagi-aus.github.io/odebox/reference/odebox_render_desolve.md),
+[`odebox_render_desolve()`](https://jafernandez01.github.io/odebox/reference/odebox_render_desolve.md),
 so the two always agree. Stan functions without an R equivalent of the
 same name are provided for the export (see
-[`odebox_render_desolve()`](https://aagi-aus.github.io/odebox/reference/odebox_render_desolve.md)).
+[`odebox_render_desolve()`](https://jafernandez01.github.io/odebox/reference/odebox_render_desolve.md)).
 
 Printing the helper shows its Stan code.
 

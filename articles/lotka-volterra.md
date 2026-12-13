@@ -202,7 +202,7 @@ lv_initial_conditions <- c(
 )
 ```
 
-[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
 generates the Stan program, prepares the data, compiles the program and
 samples from the posterior. Arguments after `t0` are passed to
 cmdstanr’s `$sample()`.
@@ -335,7 +335,7 @@ fine <- predict(fit, times = seq(0.25, 20, by = 0.25))
 Predictions run a separate Stan program over the posterior draws, so
 they need no refit. The generated code of both programs is available
 with
-[`odebox_stancode()`](https://aagi-aus.github.io/odebox/reference/odebox_stancode.md):
+[`odebox_stancode()`](https://jafernandez01.github.io/odebox/reference/odebox_stancode.md):
 
 ``` r
 
@@ -469,30 +469,30 @@ Lotka-Volterra cycle.
 This vignette:
 
 1.  defined the states, parameters and likelihood
-    ([`odebox_create_state()`](https://aagi-aus.github.io/odebox/reference/odebox_create_state.md),
-    [`odebox_create_parameter()`](https://aagi-aus.github.io/odebox/reference/odebox_create_parameter.md),
-    [`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md),
-    [`odebox_create_likelihood()`](https://aagi-aus.github.io/odebox/reference/odebox_create_likelihood.md));
+    ([`odebox_create_state()`](https://jafernandez01.github.io/odebox/reference/odebox_create_state.md),
+    [`odebox_create_parameter()`](https://jafernandez01.github.io/odebox/reference/odebox_create_parameter.md),
+    [`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md),
+    [`odebox_create_likelihood()`](https://jafernandez01.github.io/odebox/reference/odebox_create_likelihood.md));
 2.  fitted the model with
-    [`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md),
+    [`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md),
     with the 1900 counts as observations of the starting values;
 3.  checked the sampler with bayesplot, and summarised the fit with
     [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and
     [`predict()`](https://rdrr.io/r/stats/predict.html);
 4.  ran the same model in deSolve with
-    [`odebox_render_desolve()`](https://aagi-aus.github.io/odebox/reference/odebox_render_desolve.md).
+    [`odebox_render_desolve()`](https://jafernandez01.github.io/odebox/reference/odebox_render_desolve.md).
 
 ## Appendix: working with the Stan code directly
 
-[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
 does three things: it writes the Stan program, builds the data list and
 samples with cmdstanr. Each step is also available on its own, for when
 you want to read or edit the Stan code, run it with other tools, or keep
 the `.stan` file with an analysis.
 
-[`odebox_render_stan()`](https://aagi-aus.github.io/odebox/reference/odebox_render_stan.md)
+[`odebox_render_stan()`](https://jafernandez01.github.io/odebox/reference/odebox_render_stan.md)
 returns the Stan program that
-[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
 samples, which we write to a file.
 
 ``` r
@@ -502,7 +502,7 @@ stan_file <- file.path(tempdir(), "lotka_volterra.stan")
 writeLines(stan_code, stan_file)
 ```
 
-[`odebox_prepare_data()`](https://aagi-aus.github.io/odebox/reference/odebox_prepare_data.md)
+[`odebox_prepare_data()`](https://jafernandez01.github.io/odebox/reference/odebox_prepare_data.md)
 builds the matching data list. It needs the same solver, as the solver’s
 settings are passed to Stan as data.
 
@@ -524,7 +524,7 @@ names(stan_data)
 
 The file and the data then work with cmdstanr directly. With the same
 settings and seed, the result matches
-[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md):
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md):
 
 ``` r
 

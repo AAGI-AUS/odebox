@@ -1,8 +1,8 @@
 # Prepare data for odebox Stan models
 
 Builds the data list for the Stan program from
-[`odebox_render_stan()`](https://aagi-aus.github.io/odebox/reference/odebox_render_stan.md).
-[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
+[`odebox_render_stan()`](https://jafernandez01.github.io/odebox/reference/odebox_render_stan.md).
+[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
 calls it for you; use it directly only when running the generated Stan
 code yourself.
 

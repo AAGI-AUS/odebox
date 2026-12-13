@@ -29,22 +29,22 @@ odebox_fit(
 - model:
 
   Model from
-  [`odebox_create_model()`](https://aagi-aus.github.io/odebox/reference/odebox_create_model.md)
+  [`odebox_create_model()`](https://jafernandez01.github.io/odebox/reference/odebox_create_model.md)
 
 - likelihood:
 
   Likelihood from
-  [`odebox_create_likelihood()`](https://aagi-aus.github.io/odebox/reference/odebox_create_likelihood.md)
+  [`odebox_create_likelihood()`](https://jafernandez01.github.io/odebox/reference/odebox_create_likelihood.md)
 
 - solver:
 
   Solver from
-  [`odebox_ode_rk45()`](https://aagi-aus.github.io/odebox/reference/odebox_ode_rk45.md),
-  [`odebox_ode_bdf()`](https://aagi-aus.github.io/odebox/reference/odebox_ode_bdf.md),
-  [`odebox_ode_adams()`](https://aagi-aus.github.io/odebox/reference/odebox_ode_adams.md),
-  [`odebox_ode_ckrk()`](https://aagi-aus.github.io/odebox/reference/odebox_ode_ckrk.md)
+  [`odebox_ode_rk45()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_rk45.md),
+  [`odebox_ode_bdf()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_bdf.md),
+  [`odebox_ode_adams()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_adams.md),
+  [`odebox_ode_ckrk()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_ckrk.md)
   or
-  [`odebox_ode_euler()`](https://aagi-aus.github.io/odebox/reference/odebox_ode_euler.md)
+  [`odebox_ode_euler()`](https://jafernandez01.github.io/odebox/reference/odebox_ode_euler.md)
 
 - data:
 
@@ -62,7 +62,7 @@ odebox_fit(
   Optional named numeric vector of values observed at `t0`. These are
   measurements, not the initial state itself: the initial state of each
   state is set by `initial` in
-  [`odebox_create_state()`](https://aagi-aus.github.io/odebox/reference/odebox_create_state.md)
+  [`odebox_create_state()`](https://jafernandez01.github.io/odebox/reference/odebox_create_state.md)
   (`z0_<state>` when estimated), and a value given here is an
   observation of it with the same measurement error as the later
   observations. Leave a state out (or use `NA`), or leave the argument
@@ -98,7 +98,7 @@ odebox_fit(
   `function() list(r = 0.03)`; parameters left out start at Stan's
   default. These are not the ODE's initial states, which are set by
   `initial` in
-  [`odebox_create_state()`](https://aagi-aus.github.io/odebox/reference/odebox_create_state.md).
+  [`odebox_create_state()`](https://jafernandez01.github.io/odebox/reference/odebox_create_state.md).
   A named argument here also stops `init` from being matched to
   `initial_conditions`
 
@@ -116,10 +116,10 @@ odebox_fit(
 
 An object of class `odebox_fit`, with methods
 [`print()`](https://rdrr.io/r/base/print.html),
-[summary()](https://aagi-aus.github.io/odebox/reference/summary.odebox_fit.md),
-[predict()](https://aagi-aus.github.io/odebox/reference/predict.odebox_fit.md),
-[plot()](https://aagi-aus.github.io/odebox/reference/plot.odebox_fit.md),
-[`odebox_stancode()`](https://aagi-aus.github.io/odebox/reference/odebox_stancode.md)
+[summary()](https://jafernandez01.github.io/odebox/reference/summary.odebox_fit.md),
+[predict()](https://jafernandez01.github.io/odebox/reference/predict.odebox_fit.md),
+[plot()](https://jafernandez01.github.io/odebox/reference/plot.odebox_fit.md),
+[`odebox_stancode()`](https://jafernandez01.github.io/odebox/reference/odebox_stancode.md)
 and
 [`posterior::as_draws()`](https://mc-stan.org/posterior/reference/draws.html).
 The cmdstanr fit is element `fit`.
