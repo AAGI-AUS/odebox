@@ -5,7 +5,7 @@ mid-May in southern Australia. Radiation is about 10 MJ/m²/day in winter
 and rises to about 20 in spring, with day-to-day noise from cloud. It is
 the forcing of the crop model in the vignette "Crop growth: adding
 weather forcing", and was used to simulate
-[wheat_biomass](https://jafernandez01.github.io/odebox/reference/wheat_biomass.md).
+[wheat_biomass](https://aagi-aus.github.io/odebox/reference/wheat_biomass.md).
 
 ## Usage
 
@@ -31,4 +31,4 @@ Simulated; the code is in `data-raw/wheat_rue.R` in the package source.
 
 ## See also
 
-[wheat_biomass](https://jafernandez01.github.io/odebox/reference/wheat_biomass.md)
+[wheat_biomass](https://aagi-aus.github.io/odebox/reference/wheat_biomass.md)

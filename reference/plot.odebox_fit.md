@@ -20,7 +20,7 @@ plot(x, type = "full", interval = 0.9, ...)
 - type, interval, ...:
 
   Passed to
-  [`predict.odebox_fit()`](https://jafernandez01.github.io/odebox/reference/predict.odebox_fit.md)
+  [`predict.odebox_fit()`](https://aagi-aus.github.io/odebox/reference/predict.odebox_fit.md)
 
 ## Value
 

@@ -18,7 +18,7 @@ odebox_stancode(x, type = c("fit", "predict"))
 
   `"fit"` for the program that was sampled, `"predict"` for the program
   used by
-  [`predict.odebox_fit()`](https://jafernandez01.github.io/odebox/reference/predict.odebox_fit.md)
+  [`predict.odebox_fit()`](https://aagi-aus.github.io/odebox/reference/predict.odebox_fit.md)
 
 ## Value
 

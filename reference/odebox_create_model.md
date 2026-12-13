@@ -19,20 +19,20 @@ odebox_create_model(name, states, parameters, forcing = NULL, functions = NULL)
 - states:
 
   List of state variables (from
-  [`odebox_create_state()`](https://jafernandez01.github.io/odebox/reference/odebox_create_state.md)),
+  [`odebox_create_state()`](https://aagi-aus.github.io/odebox/reference/odebox_create_state.md)),
   in the order of the state vector
 
 - parameters:
 
   List of parameters (from
-  [`odebox_create_parameter()`](https://jafernandez01.github.io/odebox/reference/odebox_create_parameter.md))
+  [`odebox_create_parameter()`](https://aagi-aus.github.io/odebox/reference/odebox_create_parameter.md))
 
 - forcing:
 
   Optional list of forcing variables (from
-  [`odebox_create_forcing()`](https://jafernandez01.github.io/odebox/reference/odebox_create_forcing.md))
+  [`odebox_create_forcing()`](https://aagi-aus.github.io/odebox/reference/odebox_create_forcing.md))
 
 - functions:
 
   Optional list of helper functions that rate equations can call (from
-  [`odebox_create_function()`](https://jafernandez01.github.io/odebox/reference/odebox_create_function.md)).
+  [`odebox_create_function()`](https://aagi-aus.github.io/odebox/reference/odebox_create_function.md)).

@@ -2,7 +2,7 @@
 
 Weekly measurements of above-ground biomass for the simulated wheat
 season of
-[wheat_radiation](https://jafernandez01.github.io/odebox/reference/wheat_radiation.md).
+[wheat_radiation](https://aagi-aus.github.io/odebox/reference/wheat_radiation.md).
 Biomass was simulated with a radiation use efficiency model, in daily
 steps from 15 g/m² on day 1: \$\$dB/dt = RUE \cdot (1 - e^{-\kappa \cdot
 LAR \cdot B \cdot g(t)}) \cdot R(t)\$\$ where \\R(t)\\ is the radiation
@@ -36,4 +36,4 @@ Simulated; the code is in `data-raw/wheat_rue.R` in the package source.
 
 ## See also
 
-[wheat_radiation](https://jafernandez01.github.io/odebox/reference/wheat_radiation.md)
+[wheat_radiation](https://aagi-aus.github.io/odebox/reference/wheat_radiation.md)

@@ -1,10 +1,10 @@
 # Render complete Stan model using odebox framework
 
 Generates the Stan program that
-[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
+[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
 compiles and samples. Use it to inspect or hand-edit the code; the
 matching data list comes from
-[`odebox_prepare_data()`](https://jafernandez01.github.io/odebox/reference/odebox_prepare_data.md)
+[`odebox_prepare_data()`](https://aagi-aus.github.io/odebox/reference/odebox_prepare_data.md)
 with the same `solver`.
 
 ## Usage

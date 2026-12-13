@@ -21,7 +21,7 @@ odebox_create_likelihood(states)
 ## Value
 
 A likelihood object for use with
-[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md)
+[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md)
 
 ## Details
 
@@ -37,10 +37,10 @@ the observations must be on the transformed scale.
 
 The likelihood describes the observations only. The initial state of
 each state is set in
-[`odebox_create_state()`](https://jafernandez01.github.io/odebox/reference/odebox_create_state.md)
+[`odebox_create_state()`](https://aagi-aus.github.io/odebox/reference/odebox_create_state.md)
 (`initial`). Values measured at `t0` (the optional `initial_conditions`
 of
-[`odebox_fit()`](https://jafernandez01.github.io/odebox/reference/odebox_fit.md))
+[`odebox_fit()`](https://aagi-aus.github.io/odebox/reference/odebox_fit.md))
 are observations of that initial state, with distribution
 `initial_distribution` and link `initial_link` (by default the state's
 own) and the state's `sigma`.
