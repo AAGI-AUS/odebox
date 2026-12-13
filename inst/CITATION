@@ -5,7 +5,7 @@ bibentry(
   author = person("Javier A.", "Fernandez"),
   year = "2026",
   note = paste("R package version", meta$Version),
-  url = "https://github.com/jafernandez01/odebox"
+  url = "https://github.com/AAGI-AUS/odebox"
 )
 
 bibentry(

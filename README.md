@@ -8,7 +8,7 @@
 [![lifecycle](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![Project Status:
 Active](https://img.shields.io/badge/project%20status-active-brightgreen.svg)](https://www.repostatus.org/#active)
-[![R-CMD-check](https://github.com/jafernandez01/odebox/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/jafernandez01/odebox/actions/workflows/R-CMD-check.yaml)
+[![R-CMD-check](https://github.com/AAGI-AUS/odebox/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/AAGI-AUS/odebox/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 > A toolbox for building and fitting ordinary differential equation
@@ -28,7 +28,7 @@ are installed separately:
 install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
 cmdstanr::install_cmdstan()
 
-remotes::install_github("jafernandez01/odebox")
+remotes::install_github("AAGI-AUS/odebox")
 ```
 
 ## Getting started
